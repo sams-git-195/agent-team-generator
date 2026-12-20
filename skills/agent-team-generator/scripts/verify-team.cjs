@@ -36,6 +36,8 @@ const protocolPath = P('.agents', 'rules', 'claude-agent-protocol.md');
 check(exists(P('AGENTS.md')), 'AGENTS.md exists');
 if (exists(P('AGENTS.md'))) check(/^# /.test(read(P('AGENTS.md')).trimStart()), 'AGENTS.md starts with its heading (no template prose or CLAUDE.md snippet above it)');
 check(exists(protocolPath), '.agents/rules/claude-agent-protocol.md exists');
+const reviewPath = P('.agents', 'rules', 'review-standard.md');
+check(exists(reviewPath), '.agents/rules/review-standard.md exists (the grading rubric the reviewing roles read)');
 check(exists(P('documentation', 'README.md')), 'documentation/README.md exists');
 
 const ccDir = P('.claude', 'agents');
@@ -219,6 +221,7 @@ if (exists(protocolPath)) {
   const proto = read(protocolPath);
   check(/^## 6\. Autonomy & user-gated actions/mi.test(proto), 'protocol has §6 Autonomy & user-gated actions');
   check(/senior ladder/i.test(proto), 'protocol embeds the senior ladder');
+  check(/^### Task size decides the steps/m.test(proto) && /\*\*S\*\*[^\n]*\*\*M\*\*[^\n]*\*\*L\*\*/.test(proto), 'protocol §1 has the S / M / L size table');
 }
 check(/^## How we work/m.test(agentsMd) && /user-gated/i.test(agentsMd), 'AGENTS.md has "How we work" with the user-gated rule');
 for (const a of [...mdFiles(ccDir).map((f) => path.join(ccDir, f)), ...mdFiles(ocDir).map((f) => path.join(ocDir, f)), ...mdFiles(neutralDir).map((f) => path.join(neutralDir, f))]) {
@@ -258,6 +261,15 @@ for (const d of ['pages', 'features']) {
   check(exists(dir) && fs.readdirSync(dir).length > 0, `documentation/${d}/ exists and is tracked (.gitkeep or a doc)`);
 }
 if (exists(protocolPath)) check(/documentation\//.test(read(protocolPath)), 'protocol references documentation/');
+
+// ---------------------------------------------------------------- 9. word budgets
+// Instructions grow one "just in case" rule at a time. A warning, not a failure: the limits
+// leave room for a project's own rules, and a file listed in team.json `keep` is the project's.
+const words = (p) => read(p).split(/\s+/).filter(Boolean).length;
+const budget = (p, max) => { if (!exists(p)) return; const n = words(p); if (n > max) warn(`${relOf(p)} is ${n} words (budget ${max}): cut a rule that repeats another file before adding more`); else ok(`${relOf(p)} is within its word budget (${n}/${max})`); };
+budget(protocolPath, 2800);
+budget(reviewPath, 1800);
+for (const d of [ccDir, ocDir, neutralDir]) for (const f of mdFiles(d)) budget(path.join(d, f), 2000);
 
 // ---------------------------------------------------------------- summary
 console.log(`\n${failures === 0 ? 'verify-team: all checks passed' : `verify-team: ${failures} check(s) FAILED`}${warnings ? ` (${warnings} warning(s))` : ''}`);
