@@ -39,7 +39,8 @@ destroy anything only when the user says so, then without re-asking.
 | `scripts/verify-team.cjs` | Copied into the target's `.agents/`; re-run whenever the roster changes |
 | `fixtures/sample-brief.md` | Testing the skill itself only — never read during a real run |
 
-**Baked in, never asked:** the main agent leads; open edit access with a stated lane per
+**Baked in, never asked:** the main agent leads and dispatches every task, S tasks included,
+unless the user says otherwise; open edit access with a stated lane per
 agent; the user-gated list (protocol §6); the senior ladder and its floor; the senior +
 security bar for product-specialist and architect; the S / M / L size table; the Design and
 Usability bars for every UI role, checked again on the running app by browser-tester;
@@ -113,8 +114,8 @@ failed install.
 **Step 6 — Hand over.** Outcome first. List what was generated, the `⚠️ undecided` and
 `⚠️ verify` markers, and say plainly: nothing is blocked mechanically — the user-gated list in
 protocol §6 is the guard. Tell the user how to work with the team: give an instruction and
-the main agent sizes it S, M or L and runs the steps for that size (say "treat this as S" or
-"skip the spec" to override); say "push" / "deploy" to get that done; ask for "a code
+the main agent sizes it S, M or L and dispatches the steps for that size, S included (say
+"treat this as S", "skip the spec" or "do it yourself" to override); say "push" / "deploy" to get that done; ask for "a code
 review" at any time; edit `.agents/team.json` and re-render when the roster or a
 convention changes (gotchas in `AGENTS.md` are edited directly and grow over the project's
 life). If the repo is git-initialised, make one scoped commit; pushing waits for the user.

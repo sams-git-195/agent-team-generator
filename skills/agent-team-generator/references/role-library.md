@@ -15,8 +15,8 @@ evidence pasted, no guesses; a short "Before you hand off" list; a handoff line 
 builds UI carries `{{> design-bar}}`.
 
 **The main agent is never a file.** Claude Code's main session, OpenCode's built-in `build`
-agent, or the equivalent elsewhere. Its contract is protocol §1; the short form is
-`AGENTS.md` §How we work. It owns the shared root files (manifests, lockfiles, root
+agent, or the equivalent elsewhere. It dispatches every task, S tasks included, unless the
+user says otherwise. Its contract is protocol §1; the short form is `AGENTS.md` §How we work. It owns the shared root files (manifests, lockfiles, root
 `Makefile`, CI workflows, lint/format/typecheck config) unless the roster has a
 devops-engineer.
 

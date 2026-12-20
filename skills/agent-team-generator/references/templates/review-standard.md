@@ -46,7 +46,7 @@ that removes it.
 |---|---|---|---|
 | 🔴 **Blocker** | Critical. A bug this change introduced that you would roll back or hotfix: data loss or corruption · a security hole · a money error · a wrong result on a risk surface · a core flow or a whole role broken with no workaround · a caller broken by the change. Also a broken build or failing gate. | Reproduced. Traced is enough only for security and concurrency bugs that cannot be reproduced locally. | FAIL |
 | 🟠 **Should fix** | High or medium impact. A bug this change introduced that hurts a real person or the system but is not critical: a wrong result on a path a real user reaches · a feature that fails for some users or inputs · an error the user cannot recover from · a state they land in that was not built · input lost on error. Plus the standards under "Tests and docs"{{#project.has_ui}} and a visible break from the design system (see "Polish"){{/project.has_ui}}. | Traced or reproduced. | FAIL |
-| 🟣 **Minor** | Low impact. A real bug with a small effect: cosmetic, a rare edge case, an easy workaround. In the change or in code around it. | Traced or reproduced. | none. Logged to `documentation/known-issues.md` with a fix prompt |
+| 🟣 **Minor** | Low impact. A real bug with a small effect: cosmetic, a rare edge case, an easy workaround. In the change or in code around it. | Traced or reproduced. | none. Logged to `{{docs.known_issues_path}}` with a fix prompt |
 | 🟡 **Nit** | The shipped code behaves the same with or without the fix: naming, structure, duplication, convention drift, something re-implemented, a speculative abstraction, a needless dependency, thin tests off a risk surface. | none needed | none |
 | 🔵 **FYI** | True and worth knowing, but not a defect of this change: a pre-existing bug in code the change did not touch, a risk to watch. A serious pre-existing bug goes first in the list so the user can decide. | none needed | none |
 
@@ -120,7 +120,7 @@ rules on it. Upheld → the finding is struck and listed in the report to the us
 
 ## Logging 🟣s
 
-`known-issues.md` holds issues real people can hit. An entry records the bug-test answers
+`{{docs.known_issues_path}}` holds issues real people can hit. An entry records the bug-test answers
 (who · seen or unseen · how it happens · effect). Silent corruption, leaks or money errors
 are never Minor: re-grade 🔴 or 🟠. Candidates that fail the bug test are listed under
 "Triaged out", one line each with the reason, so the user can overrule you.

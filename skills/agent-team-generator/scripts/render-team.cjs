@@ -4,6 +4,8 @@
  *
  *   node <skill-dir>/scripts/render-team.cjs [path/to/team.json] [--no-verify] [--dry-run]
  *
+ * Version 2.0.1 (VERSION below; .agents/.rendered.json records it as "generator").
+ *
  * Run from the target project's root (default team.json: .agents/team.json). Writes CLAUDE.md,
  * the protocol, the review standard, every agent file for the chosen harness(es), the allow-all permission files
  * (merged into what is there), copies verify-team.cjs into .agents/ and runs it. Plain Node, no
@@ -30,6 +32,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+const VERSION = '2.0.1';
 const skillDir = path.join(__dirname, '..');
 const templatesDir = path.join(skillDir, 'references', 'templates');
 const partialsDir = path.join(templatesDir, 'partials');
@@ -133,15 +136,94 @@ function squeeze(text) {
   return text.replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '') + '\n';
 }
 
+// ----------------------------------------------------------------- YAML-safe frontmatter
+// Harnesses parse agent frontmatter as YAML, so a value with ": " or " #" in it, or one that
+// starts with a YAML indicator, must be quoted or the agent fails to load. Every scalar the
+// renderer writes goes through yamlScalar, whatever the template or team.json says.
+const YAML_RESERVED = /^(?:true|false|yes|no|on|off|y|n|null|~|[-+]?(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?|[-+]?0x[0-9a-f_]+|[-+]?0o?[0-7_]+|[-+]?\.inf|\.nan|\d+(?::[0-5]?\d)+(?:\.\d*)?)$/i;
+const QUOTED = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/;
+function plainOk(s, { allowReserved = false } = {}) {
+  return s !== '' && s === s.trim()
+    && !/[\u0000-\u001f\u007f\u0085\u2028\u2029\ufeff]/.test(s)
+    && !/^[-?:,[\]{}#&*!|>'"%@`]/.test(s)
+    && !/: |:$| #/.test(s)
+    && (allowReserved || !YAML_RESERVED.test(s));
+}
+function yamlQuote(s) {
+  const esc = { '\\': '\\\\', '"': '\\"', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\u0085': '\\N', '\u2028': '\\L', '\u2029': '\\P' };
+  return `"${String(s).replace(/[\\"\n\r\t\u0085\u2028\u2029]/g, (c) => esc[c]).replace(/[\u0000-\u001f\u007f\ufeff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}"`;
+}
+const yamlScalar = (v) => (plainOk(String(v)) ? String(v) : yamlQuote(String(v)));
+const fmLine = (key, value) => `${key}: ${yamlScalar(value)}`;
+// For frontmatter that came out of a template (the security-review command): any top-level
+// value that is neither a valid plain scalar nor a valid quoted one is quoted.
+function safeFrontmatter(text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!m) return text;
+  const fm = m[1].split('\n').map((line) => {
+    const kv = line.match(/^([\w-]+):[ \t]+(.*?)[ \t]*$/);
+    if (!kv || kv[2] === '' || QUOTED.test(kv[2]) || plainOk(kv[2], { allowReserved: true })) return line;
+    return fmLine(kv[1], kv[2]);
+  }).join('\n');
+  return `---\n${fm}\n---\n${text.slice(m[0].length)}`;
+}
+function yamlUnquote(v) {
+  if (/^"(?:[^"\\]|\\.)*"$/.test(v)) {
+    const esc = { n: '\n', r: '\r', t: '\t', '"': '"', '\\': '\\', '/': '/', '0': '\0', N: '\u0085', L: '\u2028', P: '\u2029', _: '\u00a0', ' ': ' ' };
+    return v.slice(1, -1).replace(/\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/g, (_, e) => (e.length > 1 ? String.fromCodePoint(parseInt(e.slice(1), 16)) : e in esc ? esc[e] : e));
+  }
+  if (/^'(?:[^']|'')*'$/.test(v)) return v.slice(1, -1).replace(/''/g, "'");
+  return v;
+}
+
 function frontmatterSplit(src, file) {
   const m = src.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) return { meta: {}, body: src };
   const meta = {};
   for (const line of m[1].split('\n')) {
-    const kv = line.match(/^([\w-]+):\s*(.*)$/);
-    if (kv) meta[kv[1]] = kv[2].replace(/^"(.*)"$/, '$1');
+    const kv = line.match(/^([\w-]+):\s*(.*?)\s*$/);
+    if (kv) meta[kv[1]] = yamlUnquote(kv[2]);
   }
   return { meta, body: src.slice(m[0].length) };
+}
+
+// ----------------------------------------------------------------- prettier-shaped JSON
+// JSON.stringify spreads every array over several lines; prettier puts an array of plain
+// values on one line when it fits. Writing prettier's shape keeps `prettier --check` green.
+function prettierOptions() {
+  const opts = { printWidth: 80, tabWidth: 2 };
+  const sources = ['.prettierrc', '.prettierrc.json', '.prettierrc.json5', '.prettierrc.yaml', '.prettierrc.yml', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', 'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs']
+    .map((f) => path.join(root, f)).filter(exists).map(read);
+  try { const pkg = JSON.parse(read(path.join(root, 'package.json'))); if (pkg.prettier && typeof pkg.prettier === 'object') sources.unshift(JSON.stringify(pkg.prettier)); } catch (e) { /* no package.json */ }
+  for (const text of sources) {
+    const pw = text.match(/["']?printWidth["']?\s*:\s*(\d+)/); if (pw) opts.printWidth = Number(pw[1]);
+    const tw = text.match(/["']?tabWidth["']?\s*:\s*(\d+)/); if (tw) opts.tabWidth = Number(tw[1]);
+    if (pw || tw) break;
+  }
+  return opts;
+}
+function formatJson(value, { printWidth, tabWidth }) {
+  const unit = ' '.repeat(tabWidth);
+  const scalarLike = (x) => x === null || typeof x !== 'object' || Object.keys(x).length === 0;
+  const fmt = (v, ind, before, after) => {
+    if (Array.isArray(v)) {
+      if (!v.length) return '[]';
+      if (v.every(scalarLike)) {
+        const flat = `[${v.map((x) => JSON.stringify(x === undefined ? null : x)).join(', ')}]`;
+        if (before + flat.length + after <= printWidth) return flat;
+      }
+      const inner = ind + unit;
+      return `[\n${v.map((x, i) => inner + fmt(x === undefined ? null : x, inner, inner.length, i < v.length - 1 ? 1 : 0)).join(',\n')}\n${ind}]`;
+    }
+    if (v && typeof v === 'object') {
+      const keys = Object.keys(v).filter((k) => v[k] !== undefined && typeof v[k] !== 'function');
+      if (!keys.length) return '{}';
+      const inner = ind + unit;
+      return `{\n${keys.map((k, i) => { const head = `${inner}${JSON.stringify(k)}: `; return head + fmt(v[k], inner, head.length, i < keys.length - 1 ? 1 : 0); }).join(',\n')}\n${ind}}`;
+    }
+    return JSON.stringify(v);
+  };
+  return `${fmt(value, '', 0, 0)}\n`;
 }
 
 // ----------------------------------------------------------------- team.json → context
@@ -158,6 +240,17 @@ req(team.gated, 'deploy_commands', 'gated');
 req(team.protocol, 'shared_root_files', 'protocol');
 if (!['both', 'claude', 'opencode', 'other'].includes(team.harness)) die('team.json: harness must be both | claude | opencode | other');
 if (team.harness === 'other' && !(team.other_harness && team.other_harness.name)) die('team.json: other_harness.name is required when harness is "other"');
+// Where accepted 🟣 Minors are logged. Default documentation/known-issues.md; a project with
+// its own file (documentation/KNOWN-ISSUES.md) names it in docs.known_issues_path.
+const DEFAULT_KNOWN_ISSUES = 'documentation/known-issues.md';
+const knownIssuesPath = (() => {
+  const v = team.docs && team.docs.known_issues_path;
+  if (v === undefined || v === null || v === '') return DEFAULT_KNOWN_ISSUES;
+  if (typeof v !== 'string') die('team.json: docs.known_issues_path must be a string path');
+  const p = path.posix.normalize(v.replace(/\\/g, '/').replace(/^\.\//, ''));
+  if (path.posix.isAbsolute(p) || p.startsWith('../') || p === '..' || !/\.md$/i.test(p)) die(`team.json: docs.known_issues_path must be a .md path inside the project, relative to its root (got "${v}")`);
+  return p;
+})();
 
 const hasCC = team.harness === 'both' || team.harness === 'claude';
 const hasOC = team.harness === 'both' || team.harness === 'opencode';
@@ -254,6 +347,7 @@ const base = {
   main_branch: team.main_branch || 'main',
   test_globs: '`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`',
   today: new Date().toISOString().slice(0, 10),
+  docs: { ...(team.docs || {}), known_issues_path: knownIssuesPath, known_issues_link: path.posix.relative('documentation', knownIssuesPath) },
 };
 const tryRender = (fn) => { try { return fn(); } catch (e) { die(e.message); } };
 for (const row of base.model_rows) row.escalate = tryRender(() => renderTemplate(row.escalate, base, `templates/${row.name}.md (escalate)`));
@@ -290,7 +384,8 @@ const readJson = (rel) => { const abs = path.join(root, rel); if (!exists(abs)) 
 const union = (a, b) => [...new Set([...(a || []), ...b])];
 const ALLOW_ALL = { action: '*', resource: '*', effect: 'allow' };
 const isAllowAll = (r) => r && r.action === '*' && r.resource === '*' && r.effect === 'allow';
-const putJson = (rel, value) => put(rel, JSON.stringify(value, null, 2) + '\n');
+const jsonStyle = prettierOptions();
+const putJson = (rel, value) => put(rel, formatJson(value, jsonStyle));
 if (hasCC) {
   const cur = readJson('.claude/settings.json') || {};
   const allow = union(cur.permissions && cur.permissions.allow, ['Bash', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch', ...(team.mcp_servers || []).map((s) => `mcp__${s}`)]);
@@ -308,8 +403,9 @@ for (const name of team.roster) {
   const body = tryRender(() => squeeze(renumber(renderTemplate(rm.body, ctx, `templates/${name}.md`))));
   const description = tryRender(() => renderTemplate(rm.description_tpl, ctx, `templates/${name}.md (description)`)).replace(/\s+/g, ' ').trim();
   if (!description) die(`role "${name}": no description (template frontmatter or roles.${name}.description)`);
-  if (hasCC) put(`.claude/agents/${name}.md`, `---\nname: ${name}\ndescription: ${description}\nmodel: ${rm.cc_model}\n---\n\n${body}`);
-  if (hasOC) put(`.opencode/agents/${name}.md`, `---\ndescription: ${description}\nmode: subagent\n${rm.oc_model ? `model: ${rm.oc_model}\n` : ''}color: "${rm.color}"\n---\n\n${body}`);
+  const fm = (lines) => `---\n${lines.filter(Boolean).join('\n')}\n---\n\n${body}`;
+  if (hasCC) put(`.claude/agents/${name}.md`, fm([fmLine('name', name), fmLine('description', description), fmLine('model', rm.cc_model)]));
+  if (hasOC) put(`.opencode/agents/${name}.md`, fm([fmLine('description', description), 'mode: subagent', rm.oc_model && fmLine('model', rm.oc_model), `color: ${yamlQuote(rm.color)}`]));
   if (hasNeutral) put(`.agents/agents/${name}.md`, body);
 }
 
@@ -331,7 +427,7 @@ const seeded = new Set();
 const seededKept = [];
 const seedOnly = (rel, content) => { seeded.add(rel); if (!exists(path.join(root, rel))) put(rel, content); else seededKept.push(rel); };
 const emptyOrMissing = (rel) => { const abs = path.join(root, rel); return !exists(abs) || fs.readdirSync(abs).length === 0; };
-if (team.security_review && hasOC) seedOnly('.opencode/commands/security-review.md', renderFile('security-review-command.md', base));
+if (team.security_review && hasOC) seedOnly('.opencode/commands/security-review.md', safeFrontmatter(renderFile('security-review-command.md', base)));
 
 // documentation/ seed — never overwrite docs the project already has.
 const pages = (team.project.pages || []).map((p) => ({ ...p, file: routeToFile(p.route) }));
@@ -341,7 +437,7 @@ function routeToFile(route) {
   return parts.map((seg) => (seg.startsWith(':') || /^\[.*\]$/.test(seg) ? 'detail' : seg)).join('-');
 }
 seedOnly('documentation/README.md', renderFile('docs-readme.md', { ...base, pages }));
-seedOnly('documentation/known-issues.md', renderFile('docs-known-issues.md', base));
+seedOnly(knownIssuesPath, renderFile('docs-known-issues.md', base));
 for (const p of pages) seedOnly(`documentation/pages/${p.file}.md`, renderFile('docs-page.md', { ...base, ...p }));
 for (const d of ['pages', 'features']) {
   seeded.add(`documentation/${d}/.gitkeep`);
@@ -378,7 +474,7 @@ const manifestRel = '.agents/.rendered.json';
     notes.push(`removed ${rel} (no longer in the roster)`);
   }
 }
-const manifest = JSON.stringify({ note: 'Written by render-team.cjs. Files this skill rendered; verify-team.cjs checks only these.', files: owned }, null, 2) + '\n';
+const manifest = formatJson({ note: 'Written by render-team.cjs. Files this skill rendered; verify-team.cjs checks only these.', generator: `agent-team-generator ${VERSION}`, known_issues_path: knownIssuesPath, files: owned }, jsonStyle);
 const manifestAbs = path.join(root, manifestRel);
 if (!exists(manifestAbs) || read(manifestAbs) !== manifest) { if (!dryRun) fs.writeFileSync(manifestAbs, manifest); written.push(manifestRel); }
 // The verifier used to ship as .agents/verify-team.js, which breaks in an ESM project.

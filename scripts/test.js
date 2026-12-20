@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const skillDir = path.join(root, 'skills', 'agent-team-generator');
 const templatesDir = path.join(skillDir, 'references', 'templates');
 
@@ -171,7 +172,9 @@ check(/`FAIL` \(any 🔴 or 🟠\)/.test(reviewer) && /`PASS` \(only 🟡 🔵 �
 check(/bug\s+test/.test(reviewer) && /Reproduce each 🔴/.test(reviewer) && /late find/.test(reviewer) && /Smallest fix/.test(reviewer) && /the lower\s+one/.test(reviewer), 'code-reviewer: bug test, proof for 🔴, late finds, smallest fix, tie-break down');
 check(!/no tests for\s+new behaviour/i.test(reviewer) && !/the more serious/.test(reviewer) && !/anything\s+below the standard/.test(reviewer), 'code-reviewer: 🟠 is not a standards bucket');
 check(/Security review: PASS \| FAIL/.test(tpl('security-review-command.md')), 'security review uses the same verdicts');
-check(/Fix prompt — required/.test(reviewer) && /known-issues\.md/.test(reviewer) && /review-standard\.md/.test(reviewer), 'code-reviewer: fix prompts, logs minors, grades on the review standard');
+check(/Fix prompt — required/.test(reviewer) && /\{\{docs\.known_issues_path\}\}/.test(reviewer) && /review-standard\.md/.test(reviewer), 'code-reviewer: fix prompts, logs minors, grades on the review standard');
+check(!/documentation\/known-issues\.md|`known-issues\.md`/.test(templates.map(tpl).join('\n')), 'templates name the known-issues file through docs.known_issues_path, never a hard-coded path');
+check(!/small direct changes/.test(tpl('agents-md.md')) && /dispatches every task, S included/.test(tpl('agents-md.md')) && /dispatches every task, S tasks included,\s+unless the user says otherwise/.test(readText(path.join(skillDir, 'SKILL.md'))), 'main agent dispatches every task, S included, in AGENTS.md and SKILL.md (no "small direct changes")');
 check(/\*\*Who:\*\*/.test(tpl('docs-known-issues.md')) && /\*\*Happens:\*\*/.test(tpl('docs-known-issues.md')) && /bug test/.test(tpl('docs-known-issues.md')) && /review-standard\.md/.test(tpl('docs-known-issues.md')), 'known-issues seed records who / seen / happens / effect and names the bug test');
 check(/## How we work/.test(tpl('agents-md.md')) && /The main agent leads/.test(tpl('agents-md.md')) && /Senior ladder/.test(tpl('agents-md.md')) && /user-gated/i.test(tpl('agents-md.md')), 'AGENTS.md template: How we work (main agent, user-gated, senior ladder)');
 
@@ -322,6 +325,50 @@ function runRender(team, extraFiles = {}) {
   check(pinned.code === 0 && /^model: anthropic\/claude-opus-5-5#high$/m.test(pinned.file('.opencode/agents/architect.md') || ''), 'render-team honours an explicit oc_model override');
 }
 
+// --- 3a''. YAML-safe frontmatter, known-issues path, JSON shape, version ------------------
+const fmOf = (text) => ((text || '').match(/^---\n([\s\S]*?)\n---\n/) || [])[1] || '';
+const yamlText = (fm, key) => { const m = fm.match(new RegExp(`^${key}: (.*)$`, 'm')); if (!m) return null; const v = m[1]; return /^"/.test(v) ? JSON.parse(v) : v; };
+{
+  // The architect template's own description has ": " in it; team.json overrides can carry anything.
+  const nasty = 'Use for data work: tables, RLS # and policies. "Quoted" \\ backslash';
+  const team = { ...fixture, project: { ...fixture.project, name: 'Acme: Billing' }, roles: { ...fixture.roles, 'backend-developer': { ...fixture.roles['backend-developer'], description: nasty }, 'product-specialist': { ...fixture.roles['product-specialist'], description: '*Starts with a star' }, 'qa-tester': { ...fixture.roles['qa-tester'], description: 'true' } } };
+  const r = runRender(team);
+  const arch = fmOf(r.file('.claude/agents/architect.md'));
+  const ocArch = fmOf(r.file('.opencode/agents/architect.md'));
+  check(r.code === 0 && /verify-team: all checks passed/.test(r.out) && /frontmatter is valid YAML/.test(r.out), `render-team writes YAML-safe frontmatter and the verifier passes it${r.code ? `\n${r.out.split('\n').filter((l) => /FAIL|render-team:/.test(l)).join('\n')}` : ''}`);
+  check(/^description: "Use ONLY to design M and L work[^\n]*questions: short for M/m.test(arch) && /^description: "Use ONLY/m.test(ocArch) && /^color: "#9B59B6"$/m.test(ocArch), 'a template description with ": " is quoted in both harnesses; colour stays quoted');
+  check(yamlText(fmOf(r.file('.claude/agents/backend-developer.md')), 'description') === nasty && yamlText(fmOf(r.file('.opencode/agents/backend-developer.md')), 'description') === nasty, 'a team.json description with ": ", " #", quotes and a backslash round-trips exactly');
+  check(/^description: "\*Starts with a star"$/m.test(fmOf(r.file('.claude/agents/product-specialist.md'))) && /^description: "true"$/m.test(fmOf(r.file('.claude/agents/qa-tester.md'))), 'a description starting with a YAML special character, or reading as true, is quoted');
+  check(/^description: Use after qa-tester passes/m.test(fmOf(r.file('.claude/agents/browser-tester.md'))) && /^name: browser-tester$/m.test(fmOf(r.file('.claude/agents/browser-tester.md'))) && /^model: sonnet$/m.test(fmOf(r.file('.claude/agents/browser-tester.md'))), 'a description that is already safe stays unquoted, so a re-render does not churn it');
+  check(/^description: "Security review of the current diff for Acme: Billing/m.test(fmOf(r.file('.opencode/commands/security-review.md'))) && /^agent: qa-tester$/m.test(r.file('.opencode/commands/security-review.md') || ''), 'the security-review command frontmatter is made YAML-safe too');
+}
+{
+  // docs.known_issues_path: every mention follows it; the default file is not seeded beside it.
+  const custom = { ...fixture, docs: { known_issues_path: 'documentation/KNOWN-ISSUES.md' }, roles: { ...fixture.roles, 'code-reviewer': { ...fixture.roles['code-reviewer'], focus: 'Independent review of a diff on request' } } };
+  const r = runRender(custom, { 'documentation/KNOWN-ISSUES.md': '# Ours\n\n### KI-7 kept\n' });
+  const all = ['.claude/agents/qa-tester.md', '.claude/agents/code-reviewer.md', '.agents/rules/review-standard.md', '.agents/rules/claude-agent-protocol.md', 'AGENTS.md', 'documentation/README.md'].map((f) => r.file(f) || '').join('\n');
+  check(r.code === 0 && /verify-team: all checks passed/.test(r.out) && /documentation\/KNOWN-ISSUES\.md exists/.test(r.out), `docs.known_issues_path: renders and the verifier checks the custom file${r.code ? `\n${r.out.slice(-600)}` : ''}`);
+  check(r.file('documentation/known-issues.md') === null && r.file('documentation/KNOWN-ISSUES.md') === '# Ours\n\n### KI-7 kept\n', 'docs.known_issues_path: the default file is not seeded and the existing custom file is left alone');
+  check(!/known-issues\.md/.test(all) && /documentation\/KNOWN-ISSUES\.md/.test(r.file('.claude/agents/qa-tester.md') || '') && /`KNOWN-ISSUES\.md` \(accepted/.test(r.file('.agents/rules/claude-agent-protocol.md') || '') && /\[KNOWN-ISSUES\.md\]\(KNOWN-ISSUES\.md\)/.test(r.file('documentation/README.md') || ''), 'docs.known_issues_path: agents, protocol, review standard, AGENTS.md and the docs index all name the custom file');
+  check(JSON.parse(r.file('.agents/.rendered.json')).known_issues_path === 'documentation/KNOWN-ISSUES.md', 'docs.known_issues_path is recorded in .agents/.rendered.json for the verifier');
+  const seeded = runRender({ ...fixture, docs: { known_issues_path: 'docs/issues.md' } });
+  check(seeded.code === 0 && seeded.file('docs/issues.md') !== null && seeded.file('documentation/known-issues.md') === null && /\[\.\.\/docs\/issues\.md\]/.test(seeded.file('documentation/README.md') || ''), 'docs.known_issues_path: a missing custom file is seeded at that path, linked from the docs index');
+  const outside = runRender({ ...fixture, docs: { known_issues_path: '../issues.md' } });
+  check(outside.code === 1 && /docs\.known_issues_path must be a \.md path inside the project/.test(outside.out), 'render-team refuses a known_issues_path outside the project');
+}
+{
+  // JSON in prettier's shape: short arrays on one line, long ones spread; printWidth honoured.
+  const r = runRender(fixture);
+  const oc = r.file('opencode.json') || '';
+  check(/^  "instructions": \[".agents\/rules\/claude-agent-protocol\.md"\],$/m.test(oc) && /^  "permissions": \[\n    \{\n      "action": "\*",$/m.test(oc), 'opencode.json: a short instructions array stays on one line, rule objects are spread (prettier\'s shape)');
+  check(/^    "allow": \["Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch"\]$/m.test(r.file('.claude/settings.json') || ''), '.claude/settings.json: an allow list that fits in 80 columns is on one line');
+  const narrow = runRender(fixture, { '.prettierrc': '{ "printWidth": 40 }\n' });
+  check(/^  "instructions": \[\n    ".agents/m.test(narrow.file('opencode.json') || '') && /^    "allow": \[\n      "Bash",$/m.test(narrow.file('.claude/settings.json') || ''), 'JSON files: the project\'s prettier printWidth is honoured, and an array that does not fit is one entry per line');
+  const versionOf = (f) => (readText(f).match(/const VERSION = '([^']+)'/) || [])[1];
+  check(versionOf(render) === pkg.version && versionOf(verify) === pkg.version && JSON.parse(r.file('.agents/.rendered.json')).generator === `agent-team-generator ${pkg.version}` && new RegExp(`^verify-team ${pkg.version.replace(/\./g, '\\.')}$`, 'm').test(r.out), `renderer, verifier and the rendered stamp all carry ${pkg.version}`);
+  check(!/small direct changes/.test(r.file('AGENTS.md') || '') && /\| \*\*Main agent\*\*[^\n]*dispatches every task, S included, and builds one itself only when the user says so/.test(r.file('AGENTS.md') || ''), 'rendered AGENTS.md: the main agent row dispatches every task, S included');
+}
+
 // --- 3a'. re-running on a project that has grown its own files ---------------------------
 // Renders once, lets the "project" change things, renders again in the same directory.
 function rerender(team, { before = {}, between = () => {}, teamAfter = team, pkgType } = {}) {
@@ -429,12 +476,16 @@ function runVerify(dir) {
 }
 function withTree(files, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atg-verify-'));
-  try { writeTree(dir, files); return fn(runVerify(dir)); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  try { writeTree(dir, Object.fromEntries(Object.entries(files).filter(([, v]) => v !== null))); return fn(runVerify(dir)); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 const failLines = (r) => r.out.split('\n').filter((l) => l.startsWith('FAIL'));
 
 withTree(goodTree, (r) => check(r.code === 0, `verify-team passes on a consistent generated tree${r.code ? `\n${failLines(r).join('\n')}` : ''}`));
 withTree({ ...goodTree, '.claude/agents/qa-tester.md': ccAgent('qa-tester') + 'word '.repeat(2100) }, (r) => check(r.code === 0 && /warn - \.claude\/agents\/qa-tester\.md is \d+ words \(budget 2000\)/.test(r.out), 'verify-team warns, without failing, when an agent file passes its word budget'));
+withTree({ ...goodTree, '.claude/agents/qa-tester.md': ccAgent('qa-tester').replace('description: x', 'description: "Produces a spec without questions: short for M, # full for L"') },
+  (r) => check(r.code === 0 && /qa-tester\.md: frontmatter is valid YAML/.test(r.out), `verify-team accepts a quoted description with ": " and " #"${r.code ? `\n${failLines(r).join('\n')}` : ''}`));
+withTree({ ...goodTree, 'documentation/known-issues.md': null, 'documentation/KNOWN-ISSUES.md': '# KI\n', '.agents/team.json': JSON.stringify({ docs: { known_issues_path: 'documentation/KNOWN-ISSUES.md' } }) },
+  (r) => check(r.code === 0 && /documentation\/KNOWN-ISSUES\.md exists/.test(r.out), `verify-team follows docs.known_issues_path in team.json${r.code ? `\n${failLines(r).join('\n')}` : ''}`));
 withTree({ ...goodTree, 'AGENTS.md': goodTree['AGENTS.md'] + '\n## Business rules\n| Role | Sees |\n|---|---|\n| translator | own invoices |\n' },
   (r) => check(r.code === 0, `verify-team reads roster rows from the Agent team section only${r.code ? `\n${failLines(r).join('\n')}` : ''}`));
 
@@ -464,6 +515,14 @@ const cases = [
   ['make gate missing from the Makefile', { 'AGENTS.md': goodTree['AGENTS.md'] + '- `make lint`\n', Makefile: 'test:\n\ttrue\n' }, /exists in the Makefile/],
   ['gate script missing from package.json', { 'package.json': JSON.stringify({ name: 't', scripts: {} }) }, /exists in package.json/],
   ['roster/file mismatch', { '.claude/agents/mobile-developer.md': ccAgent('mobile-developer') }, /== AGENTS\.md roster/],
+  ['an unquoted ": " in a description', { '.claude/agents/qa-tester.md': ccAgent('qa-tester').replace('description: x', 'description: Produces a spec without questions: short for M, full for L') }, /qa-tester\.md: frontmatter is valid YAML \(line 3: "description" has an unquoted ": "/],
+  ['an unquoted " #" in a description', { '.opencode/agents/qa-tester.md': ocAgent('qa-tester').replace('description: x', 'description: Runs gates #1 to #4') }, /frontmatter is valid YAML \([^)]*" #"/],
+  ['a description starting with a YAML special character', { '.claude/agents/qa-tester.md': ccAgent('qa-tester').replace('description: x', 'description: *Use* after every task') }, /frontmatter is valid YAML \([^)]*starts with "\*"/],
+  ['an unrendered {{tag}} as a description', { '.opencode/agents/qa-tester.md': ocAgent('qa-tester').replace('description: x', 'description: {{stack.data_layer_summary}}') }, /frontmatter is valid YAML \([^)]*reads as a collection/],
+  ['a description that is not closed', { '.claude/agents/qa-tester.md': ccAgent('qa-tester').replace('description: x', 'description: "Use when: x') }, /frontmatter is valid YAML \([^)]*not closed/],
+  ['an empty description', { '.claude/agents/qa-tester.md': ccAgent('qa-tester').replace('description: x', 'description:') }, /frontmatter is valid YAML \([^)]*"description" is empty/],
+  ['a broken security-review command', { '.opencode/commands/security-review.md': '---\ndescription: Security review for Acme: Billing\nagent: qa-tester\n---\nx\n' }, /security-review\.md: frontmatter is valid YAML/],
+  ['a missing custom known-issues file', { '.claude/agents/code-reviewer.md': ccAgent('code-reviewer'), '.agents/team.json': JSON.stringify({ docs: { known_issues_path: 'documentation/KNOWN-ISSUES.md' } }) }, /documentation\/KNOWN-ISSUES\.md exists/],
 ];
 for (const [label, mutation, expected] of cases) {
   const files = { ...goodTree, ...mutation };
@@ -472,7 +531,6 @@ for (const [label, mutation, expected] of cases) {
 }
 
 // --- 4. Plugin/marketplace/package metadata agree ---------------------------------------
-const pkg = JSON.parse(readText(path.join(root, 'package.json')));
 const plugin = JSON.parse(readText(path.join(root, '.claude-plugin', 'plugin.json')));
 const marketplace = JSON.parse(readText(path.join(root, '.claude-plugin', 'marketplace.json')));
 check(pkg.name === plugin.name && plugin.name === marketplace.plugins[0].name, 'package/plugin/marketplace names agree');
