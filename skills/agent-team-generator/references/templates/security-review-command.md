@@ -11,9 +11,9 @@ Unsafe rendering APIs here: {{stack.unsafe_render_apis}}.
 
 Check, in this order: injection (SQL, command, template, path) · authn and authz gaps on every
 new or changed server unit, per role · secret exposure in code, client bundles, logs or
-reports · unsafe rendering of external content · {{risk.surfaces}}-specific issues (wrong
-result, bypass, replay, race). For each finding give `file:line`, one of the five lights from
-protocol §5 (🔴 🟠 🟡 🔵 🟣), graded by its bug test: a failure scenario and the evidence
-level (reproduced or traced) for every 🔴 and 🟠, and the smallest fix in one sentence.
+reports · unsafe rendering of external content · issues specific to the risk surfaces (wrong
+result, bypass, replay, race). Grade each finding on the lights and bug test in
+`.agents/rules/review-standard.md`: `file:line`, a failure scenario and evidence level
+(reproduced or traced) for every 🔴 and 🟠, and the smallest fix in one sentence.
 Suspicions you could not trace go under "Unverified concerns". End with
 `Security review: PASS | FAIL`.

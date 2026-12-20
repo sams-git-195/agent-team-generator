@@ -5,7 +5,7 @@
  *   node <skill-dir>/scripts/render-team.cjs [path/to/team.json] [--no-verify] [--dry-run]
  *
  * Run from the target project's root (default team.json: .agents/team.json). Writes CLAUDE.md,
- * the protocol, every agent file for the chosen harness(es), the allow-all permission files
+ * the protocol, the review standard, every agent file for the chosen harness(es), the allow-all permission files
  * (merged into what is there), copies verify-team.cjs into .agents/ and runs it. Plain Node, no
  * dependencies; .cjs so it runs inside a `"type": "module"` project too.
  *
@@ -209,6 +209,25 @@ const uiRoles = team.roster.filter((n) => ['ui-ux-developer', 'fullstack-develop
 if (team.roster.includes('fullstack-developer') && (team.roster.includes('backend-developer') || team.roster.includes('ui-ux-developer'))) die('team.json: fullstack-developer replaces backend-developer + ui-ux-developer, never sits beside them');
 
 const design = team.design || {};
+const has = (n) => team.roster.includes(n);
+if (!has('qa-tester')) die('team.json: every roster has qa-tester (the QA loop depends on it)');
+const profile = team.profile || 'standard';
+if (!['lite', 'standard', 'full'].includes(profile)) die('team.json: profile must be lite | standard | full');
+if (profile === 'lite') {
+  const extra = ['product-specialist', 'architect', 'code-reviewer'].filter(has);
+  if (extra.length) die(`team.json: profile "lite" has no ${extra.join(', ')} (the main agent writes the short spec); drop the role or use profile "standard"`);
+  if (builders.length > 1) die('team.json: profile "lite" has one builder; use profile "standard" for a backend / UI split');
+}
+if (profile !== 'lite') {
+  const missing = ['architect', 'code-reviewer'].filter((n) => !has(n));
+  if (missing.length) die(`team.json: profile "${profile}" needs ${missing.join(' and ')} in the roster (or use profile "lite")`);
+}
+if (profile === 'full' && !team.security_review) die('team.json: profile "full" runs the security review; set security_review to true');
+const profileNotes = {
+  lite: 'Lite: one developer, qa-tester and, with a UI, browser-tester. The main agent writes the specs.',
+  standard: 'Standard: requirements, spec, build, QA and review each have their own agent.',
+  full: 'Full: the Standard team plus a security review on every risk-surface change.',
+};
 const base = {
   ...team,
   has_cc: hasCC, has_oc: hasOC, has_neutral: hasNeutral, has_both: team.harness === 'both',
@@ -219,9 +238,16 @@ const base = {
   what_changed_depth: styles[team.report_style].what, evidence_depth: styles[team.report_style].evidence,
   risk: { ...team.risk, question: riskQuestion },
   builders, builder_names: builderNames,
-  has_browser_tester: team.roster.includes('browser-tester'),
+  has_browser_tester: has('browser-tester'),
+  has_architect: has('architect'), has_product_specialist: has('product-specialist'), has_code_reviewer: has('code-reviewer'),
+  spec_owner: has('architect') ? 'architect' : 'the main agent',
+  profile, profile_note: profileNotes[profile],
   builder_1: builders[0] || 'developer', builder_2: builders[1] || builders[0] || 'developer',
-  design: { ...design, direction_or_marker: design.direction || '⚠️ undecided — the UI developer proposes a direction and gets it approved before the first screen; never invent a look screen by screen', skills: design.skills || [] },
+  design: { ...design, direction_or_marker: design.direction || '⚠️ undecided — the UI developer proposes a direction and gets it approved before the first screen; never invent a look screen by screen', skills: design.skills || [],
+    system: design.system || '',
+    system_ref: design.system ? `the design system (${design.system})` : 'the design direction and tokens in `AGENTS.md` §UI',
+    components_ref: design.components || 'the shared components already in the codebase',
+    feel_reference: design.reference_screens || 'the screens next to the one you are changing' },
   roster_rows: team.roster.map((n) => ({ name: n, focus: roleMeta[n].focus || `⚠️ undecided — fill roles.${n}.focus`, handoff: roleMeta[n].handoff })),
   persona_rows: team.roster.map((n) => ({ name: n, work_type: roleMeta[n].work_type })),
   model_rows: team.roster.map((n) => ({ name: n, cc_model: roleMeta[n].cc_model, escalate: roleMeta[n].escalate })), // escalate rendered below
@@ -240,6 +266,7 @@ const put = (rel, content) => { outputs[rel] = content; };
 const renderFile = (tplFile, ctx) => tryRender(() => squeeze(renumber(renderTemplate(read(path.join(templatesDir, tplFile)), ctx, tplFile))));
 
 put('.agents/rules/claude-agent-protocol.md', renderFile('protocol.md', base));
+put('.agents/rules/review-standard.md', renderFile('review-standard.md', base));
 const agentsFull = renderFile('agents-md.md', base);
 const TEAM_BLOCK = /<!-- team:start[^>]*-->[\s\S]*?<!-- team:end -->/;
 const notes = [];

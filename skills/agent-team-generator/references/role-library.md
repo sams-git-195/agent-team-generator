@@ -11,7 +11,7 @@ frontmatter for each harness.
 **Universal, in every role:** the senior ladder and its floor; open edit access with a stated
 lane and the "small adjacent change, named in the report" rule; the user-gated paragraph
 (builders: `{{> gated-builder}}`; reporters: "You take no user-gated action (protocol §6)");
-evidence pasted, no guesses; a final self-check; a handoff line to `main agent`. Any role that
+evidence pasted, no guesses; a short "Before you hand off" list; a handoff line to `main agent`. Any role that
 builds UI carries `{{> design-bar}}`.
 
 **The main agent is never a file.** Claude Code's main session, OpenCode's built-in `build`
@@ -23,8 +23,8 @@ devops-engineer.
 ## Optional roles
 
 - **fullstack-developer** — a core template; replaces backend-developer + ui-ux-developer
-  (never beside them). Union of lanes, both rule sets, the Design bar. Loses parallel
-  dispatch — say so in the roster proposal.
+  (never beside them), and is the one builder of the Lite profile. Union of lanes, both
+  rule sets, the Design bar. Loses parallel dispatch — say so in the roster proposal.
 - **developer** — a project with no server/data layer: `roles.developer.template:
   "ui-ux-developer"`, with `stack.data_layer_summary` written as "none — static site" and the
   neighbouring lane as "none".

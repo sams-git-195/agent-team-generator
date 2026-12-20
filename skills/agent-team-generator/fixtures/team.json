@@ -1,5 +1,6 @@
 {
   "harness": "both",
+  "profile": "standard",
   "project": {
     "name": "Ledgerly",
     "pitch": "invoicing for freelance translators — invoices in two currencies, paid by card",

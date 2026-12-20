@@ -11,11 +11,12 @@ never its facts. Markdown is fine everywhere; backtick real paths and commands.
 | Field | Meaning (where it lands) |
 |---|---|
 | `harness` | `both` · `claude` · `opencode` · `other` |
+| `profile` | *opt* `lite` · `standard` (default) · `full`. Lite: one builder, qa-tester, browser-tester with a UI; no product-specialist, architect or code-reviewer (the main agent writes the short spec). Standard: the core roster. Full: Standard with `security_review: true` and any custom roles. The renderer refuses a roster that does not fit |
 | `other_harness` | *opt* `{ name, pointer_file? }` — `other` only. Known names get a pointer file (Gemini CLI → `GEMINI.md`, Cursor → `.cursor/rules/agent-protocol.mdc`, Copilot → `.github/copilot-instructions.md`); or give `pointer_file` |
 | `keep` | *opt* array of paths the renderer never overwrites once they exist (`[".claude/agents/architect.md"]`). Kept files drop out of `.agents/.rendered.json`, so the verifier skips their placeholder check |
 | `main_branch` | *opt* default `main` (code-reviewer's default diff range) |
 | `mcp_servers` | *opt* server names the project configures → `mcp__<name>` allow entries in `.claude/settings.json` |
-| `security_review` | `true` fills protocol §5, the qa-tester checklist and (OpenCode) `.opencode/commands/security-review.md` |
+| `security_review` | `true` fills protocol §5 (QA), the qa-tester checklist and (OpenCode) `.opencode/commands/security-review.md` |
 | `report_style` | `Technical` · `Direct with technical summary` · `Plain English` (protocol §7 depth; AGENTS.md) |
 | `project.name` · `pitch` · `stack` | name; one-line pitch (what, for whom); the stack parenthetical ("React 18 + Vite; FastAPI + Postgres") |
 | `project.personas` | array, `**Name** (role, one-line goal)` each |
@@ -48,10 +49,11 @@ never its facts. Markdown is fine everywhere; backtick real paths and commands.
 | `risk.qa_sections` | array of bold-led checklist blocks, one per risk surface, for qa-tester |
 | `gated.deploy_commands` · `live_tools` | the union of the stack's deploy channels and the never-do list, as prose with backticks (environment-targeted and property-based dangers described in words); *opt* live or paid tools ("the `stripe` CLI in live mode") |
 | `design.direction` · `token_source` · `palette` · `fonts` · `conventions` · `skills` | `""` direction renders the `⚠️ undecided` marker and the propose-first rule; token file; palette; type pairing; class-merge helper, icons, toast lib; array of design skills chosen (adds "load it before UI work") |
+| `design.system` · `components` · `reference_screens` | *opt* the design system if the project has one, as what it is and where it lives ("shadcn/ui themed in `web/src/styles/tokens.css`, documented in Storybook", a Design Chamber system id, a `DESIGN.md`): when set, the Design bar renders its short follow-the-system form and browser-tester checks screens against it; `""` renders the full direction-first form. *opt* where the shared components live (`web/src/components/ui/`). *opt* the two or three screens that best show the feel of the app, by route (default: the screens next to the one being changed) |
 | `agents_md.gotchas` · `architecture` · `business_rules` | arrays of markdown lines — the three sections written by hand: bold the trap then why; concrete paths for every claim; tables for anything with a number, `⚠️ undecided — ask before implementing` for unknowns |
 | `agents_md.data_section_name` · `data_rules` | *opt* the data-layer section ("DB & Firestore") and its lines; omit without a backend |
 | `protocol.sequencing_order` · `shared_early_items` · `shared_root_files` · `business_rule_examples` · `per_task_gates` | task sequencing; what comes first (i18n keys, types); the main agent's root files (manifests, lockfiles, CI, tooling config); two or three rules nobody may guess; per-task gates beyond the commands ("all four states handled") |
-| `roster` | role names in order; core: product-specialist, architect, backend-developer, ui-ux-developer (or fullstack-developer instead of both), qa-tester, code-reviewer; plus browser-tester when `project.has_ui`. Never project-manager |
+| `roster` | role names in order, fitting `profile`. Standard and Full: product-specialist, architect, backend-developer, ui-ux-developer (or fullstack-developer instead of both), qa-tester, code-reviewer; plus browser-tester when `project.has_ui`. Lite: one builder (fullstack-developer, or `developer` on the ui-ux-developer template), qa-tester, browser-tester with a UI. qa-tester is in every roster. Never project-manager |
 | `roles.<name>.oc_model` | *opt* `provider/model-id#variant` — only to force a pin; by default OpenCode agent files carry no model and the subagent call selects it on every dispatch |
 | `roles.<name>.cc_model` · `escalate` | *opt* overrides of the template defaults (sonnet builders + product-specialist, opus judges; step-up phrase) |
 | `roles.<name>.focus` · `hands_off_to` | the roster-table cell (globs or responsibility); *opt* next role (template default) |
@@ -62,5 +64,7 @@ never its facts. Markdown is fine everywhere; backtick real paths and commands.
 **Derived by the renderer** (never written): `gate_commands`, `personas_line`, `agent_dir`,
 `agent_dirs`, `permission_files`, `what_changed_depth`, `evidence_depth`, `risk.question`,
 `i18n.rule`, `i18n.check`, `builders`, `builder_names`, `builder_1`, `builder_2`,
-`design.direction_or_marker`, `roster_rows`, `persona_rows`, `model_rows`, `test_globs`,
+`design.direction_or_marker`, `design.system_ref`, `design.components_ref`,
+`design.feel_reference`, `spec_owner`, `profile_note`, `has_architect`, `has_product_specialist`,
+`has_code_reviewer`, `roster_rows`, `persona_rows`, `model_rows`, `test_globs`,
 `today`, `has_browser_tester`, `has_cc`, `has_oc`, `has_neutral`, `has_both`, `is_ui`, `role`.

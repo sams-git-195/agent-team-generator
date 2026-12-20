@@ -299,6 +299,44 @@ had to prove a real person could hit it.
 7. **Dropped roles are cleaned up** (found while testing 3): agent files the previous render
    wrote for a role no longer in the roster are removed, unless listed in `keep`.
 
+## v2.0.0 (2026-12-20, requested by Sam)
+
+Models have improved, and instructions written to carry a weaker model were slowing the team
+down: the protocol was about 4,500 words loaded into every session, and each agent file said
+its rules three times (rule, workflow step, self-check box).
+
+1. **Gates, not lectures.** Every step gate stays (spec, gates with pasted output, self-QA,
+   qa-tester, browser test, the four-round loop, the user-gated list). Each rule is said once.
+   Rules a current model follows unprompted are gone (the red-flags list, the debugging steps,
+   most of the seventeen engineering rules), and "Final self-check" lists that mirrored the
+   rules are now "Before you hand off": six boxes at most, real gates only. The "Fable-level
+   bar whatever the model" framing and `fable-playbook.md` are removed.
+2. **The protocol is split.** `claude-agent-protocol.md` is the always-loaded core.
+   `review-standard.md` holds the bug test, evidence levels, lights, grading rules, late
+   finds, rebuttals and logging; only the reviewing roles read it, and the main agent when it
+   rules on a rebuttal. "Protocol §5" now means the QA process, not the rubric.
+3. **Task size sets the steps** (protocol §1, one table). S: a subagent builds and self-QAs.
+   M: a short spec, builders, qa-tester, browser-tester for a change the user sees. L:
+   requirements, a full spec split into M tasks, and a code review before Done. A risk
+   surface moves a task up a size. Sam's call: S still goes to a subagent unless he says
+   otherwise, and M keeps a spec and independent checks.
+4. **Team profiles** (`team.json` `profile`): Lite (one builder, qa-tester, browser-tester
+   with a UI; the main agent writes specs), Standard (the core roster, the default, so an
+   old `team.json` re-renders unchanged in shape), Full (Standard with the security review
+   on). The renderer refuses a roster that does not fit its profile. qa-tester is required in
+   every roster; code-reviewer no longer is.
+5. **Design system and polish.** The survey records the design system (`design.system`,
+   `design.components`, `design.reference_screens`). With one, the Design bar renders a short
+   follow-the-system form; without one, the direction-first form. Both say: match the feel of
+   the app, and motion is welcome where it helps the user (a collapsing nav, a swipe, a panel
+   growing from its button, a brief highlight on the control the user came for) as long as
+   it is smooth. The UI builder polishes before handing off; browser-tester checks each
+   changed screen against the system and its neighbours. A visible break from the system is
+   🟠. A new component that fits the system is not a break: it is added to the system. Other
+   polish goes on a Polish list with one fix pass that is not a QA round.
+6. **Word budgets.** The verifier warns when the protocol, the review standard or an agent
+   file passes its budget; `npm test` fails if the fixture render does.
+
 ## Testing plan for the skill itself
 
 Two layers:

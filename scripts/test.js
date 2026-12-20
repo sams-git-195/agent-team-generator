@@ -86,10 +86,10 @@ const ROLE_TEMPLATES = ['architect.md', 'backend-developer.md', 'browser-tester.
 const templates = fs.readdirSync(templatesDir).filter((f) => f.endsWith('.md'));
 check(ROLE_TEMPLATES.every((t) => templates.includes(t)), `core role templates present (${ROLE_TEMPLATES.join(', ')})`);
 check(!templates.includes('project-manager.md'), 'no project-manager template (the main agent leads)');
-for (const f of ['protocol.md', 'agents-md.md', 'docs-readme.md', 'docs-page.md', 'docs-known-issues.md', 'security-review-command.md']) check(templates.includes(f), `template ${f} present`);
+for (const f of ['protocol.md', 'review-standard.md', 'agents-md.md', 'docs-readme.md', 'docs-page.md', 'docs-known-issues.md', 'security-review-command.md']) check(templates.includes(f), `template ${f} present`);
 for (const p of ['design-bar', 'gated-builder', 'grounding']) check(fs.existsSync(path.join(templatesDir, 'partials', `${p}.md`)), `partial ${p} present`);
-for (const gone of ['permission-policy.md', 'design-standard.md', 'protocol-template.md', 'agents-md-template.md', 'documentation-convention.md']) check(!fs.existsSync(path.join(skillDir, 'references', gone)), `references/${gone} removed (superseded by templates/ and partials/)`);
-check(fs.existsSync(path.join(skillDir, 'references', 'fable-playbook.md')), 'fable-playbook.md kept as background');
+for (const gone of ['fable-playbook.md', 'permission-policy.md', 'design-standard.md', 'protocol-template.md', 'agents-md-template.md', 'documentation-convention.md']) check(!fs.existsSync(path.join(skillDir, 'references', gone)), `references/${gone} removed (superseded by templates/ and partials/)`);
+check(!/Fable|mid-level/.test(templates.map(tpl).join('\n') + ['design-bar', 'gated-builder', 'grounding'].map(partial).join('\n')), 'templates carry no "Fable-level" or "mid-level model" framing');
 
 for (const file of ROLE_TEMPLATES) {
   const text = tpl(file);
@@ -108,66 +108,71 @@ for (const file of ['backend-developer.md', 'ui-ux-developer.md', 'fullstack-dev
   const text = tpl(file);
   check(/\{\{> gated-builder\}\}/.test(text) && /\{\{> grounding\}\}/.test(text), `${file}: uses the gated-builder and grounding partials`);
   check(/\{\{stack\.hygiene_rule\}\}/.test(text) && !/zero `any`/.test(text), `${file}: language hygiene comes from team.json, not hard-coded`);
-  check(/\{\{gate_commands\}\} — tests included, on every change/.test(text), `${file}: runs every gate, tests included, on every change`);
+  check(/\{\{gate_commands\}\}\. Tests included, on every change/.test(text), `${file}: runs every gate, tests included, on every change`);
   check(/\{\{expensive_mistake\}\}/.test(text), `${file}: carries the expensive-mistake contrast`);
 }
-check(/Senior ladder before any code/.test(partial('grounding')) && /error handling/.test(partial('grounding')), 'grounding partial: senior ladder with its floor');
+check(/senior ladder/.test(partial('grounding')) && /error handling/.test(partial('grounding')) && /task size/.test(partial('grounding')), 'grounding partial: senior ladder with its floor, and the task size');
 check(/without\s+asking again/.test(partial('gated-builder')) && /\{\{gated\.deploy_commands\}\}/.test(partial('gated-builder')), 'gated-builder partial: deploy commands named, no re-asking once instructed');
 for (const file of ['ui-ux-developer.md', 'fullstack-developer.md']) {
-  check(/\{\{> design-bar\}\}/.test(tpl(file)) && /- \[ \] Usability bar held/.test(tpl(file)) && /^ui: true$/m.test(tpl(file)), `${file}: embeds the Design bar partial, self-checks the Usability bar, is flagged ui`);
+  check(/\{\{> design-bar\}\}/.test(tpl(file)) && /Design bar and Usability bar/.test(tpl(file)) && /Look at it and polish it/.test(tpl(file)) && /- \[ \] Design system followed/.test(tpl(file)) && /^ui: true$/m.test(tpl(file)), `${file}: embeds the Design bar partial, polishes before handing off, is flagged ui`);
 }
 check(!/design-bar/.test(tpl('backend-developer.md')), 'backend-developer: no Design bar');
 const designBlock = partial('design-bar');
-for (const s of ['## Design bar', '## Usability bar', "Hick's law", "Fitts's law", "Jakob's law", '{{project.core_flows}}', '**Do / Don\'t**', 'The slop list', 'prefers-reduced-motion', '{{#project.takes_payments}}', '{{#design.skills}}']) {
+for (const s of ['## Design bar', '## Usability bar', "Hick's law", "Fitts's law", "Jakob's law", '{{project.core_flows}}', '{{#design.system}}', '{{^design.system}}', 'Adding to the system is fine', 'Match the feel of the app', 'Motion is welcome when it helps the user', 'prefers-reduced-motion', '{{#project.takes_payments}}', '{{#design.skills}}']) {
   check(designBlock.includes(s), `design-bar partial carries ${s}`);
 }
 
 const protocolTpl = tpl('protocol.md');
+const reviewTpl = tpl('review-standard.md');
 check(/## 1\. The main agent leads/.test(protocolTpl) && /## 6\. Autonomy & user-gated actions/.test(protocolTpl) && /don't ask again/.test(protocolTpl), 'protocol: main agent leads; §6 user-gated, no re-asking');
-check(/The senior ladder/.test(protocolTpl) && /The floor/.test(protocolTpl) && /Engineering standard \(every language/.test(protocolTpl) && /Red flags/.test(protocolTpl), 'protocol §2: senior ladder, floor, engineering standard, red flags');
-for (const light of ['🔴 **Blocker**', '🟠 **Should fix**', '🟡 **Nit**', '🔵 **FYI**', '🟣 **Minor**']) check(protocolTpl.includes(light), `protocol §5 defines ${light}`);
-check(/What counts as a bug/.test(protocolTpl) && /Expected behaviour has a source/.test(protocolTpl) && /Who does it reach\?/.test(protocolTpl) && /Seen or unseen\?/.test(protocolTpl) && /Can it actually happen\?/.test(protocolTpl) && /Triaged out/.test(protocolTpl), 'protocol §5: one bug test for every light, and Triaged out');
-check(!/The 🟣 gate/.test(protocolTpl), 'protocol §5: the bug test is not limited to 🟣');
-check(/\*\*Reproduced:\*\*/.test(protocolTpl) && /\*\*Traced:\*\*/.test(protocolTpl) && /\*\*Suspected:\*\*/.test(protocolTpl) && /Confidence is not a grade/.test(protocolTpl), 'protocol §5: evidence levels replace confidence');
-check(/\*\*FAIL:\*\* at least one 🔴 or 🟠/.test(protocolTpl) && /\*\*PASS:\*\* only 🟡 🔵 🟣/.test(protocolTpl) && !/WARN/.test(protocolTpl), 'protocol §5: FAIL on 🔴 or 🟠, PASS otherwise, no third verdict');
-check(/\| 🔴 \*\*Blocker\*\* \| Critical\./.test(protocolTpl) && /\| 🟠 \*\*Should fix\*\* \| High or medium impact\./.test(protocolTpl) && /\| 🟣 \*\*Minor\*\* \| Low impact\./.test(protocolTpl), 'protocol §5: each bug light names its impact band');
-check(/\| 🔴 \*\*Blocker\*\* \|[^\n]*\| FAIL \|/.test(protocolTpl) && /\| 🟠 \*\*Should fix\*\* \|[^\n]*\| FAIL \|/.test(protocolTpl), 'protocol §5: the lights table agrees with the verdicts');
-check(/Torn between two lights → the lower one/.test(protocolTpl) && /never defaults to 🔴/.test(protocolTpl) && /Zero findings is a valid report/.test(protocolTpl) && /The fix fits the bug/.test(protocolTpl), 'protocol §5: grading rules lean away from inflation');
-check(/Introduced by this change/.test(protocolTpl) && /\*\*Late finds\.\*\*/.test(protocolTpl) && /A late 🔴 still blocks/.test(protocolTpl), 'protocol §5: 🔴/🟠 are introduced by the change; late finds only block at 🔴');
-check(/Tests and docs/.test(protocolTpl) && /A failing gate[^\n]*is 🔴/.test(protocolTpl) && /test\s+that cannot fail[^.]*is 🟠/.test(protocolTpl) && /off a risk surface with no test is 🟡/.test(protocolTpl) && /a 🔴 fix ships with a test that fails without it/.test(protocolTpl), 'protocol §5: where tests sit on the scale');
-check(/Acceptance comes first/.test(protocolTpl) && /\*\*Round 2 fails\*\*/.test(protocolTpl) && /\*\*Round 4 fails\*\* → stop/.test(protocolTpl) && /Never start a fifth round/.test(protocolTpl) && /\*\*Rebuttals\.\*\*/.test(protocolTpl), 'protocol §5: acceptance check, four-round limit, rebuttals');
-check(/You run the full gates once the batch has landed/.test(protocolTpl) && /step \*\*up\*\* to the strongest\s+model you have/.test(protocolTpl), 'protocol: main agent gates a parallel batch; judges step up');
-check(/\{\{#has_browser_tester\}\}[\s\S]*Browser test — the second QA step[\s\S]*\{\{\/has_browser_tester\}\}/.test(protocolTpl), 'protocol §5: browser test is the second QA step, only with a browser-tester');
+check(/### Task size decides the steps/.test(protocolTpl) && /\| \| \*\*S\*\* \| \*\*M\*\* \| \*\*L\*\* \|/.test(protocolTpl) && /It dispatches by\s+default, S tasks included/.test(protocolTpl) && /only when the user says so/.test(protocolTpl), 'protocol §1: S / M / L size table; S is still dispatched unless the user says otherwise');
+check(/\| Spec \| None\.[^\n]*\| A short spec from \{\{spec_owner\}\}/.test(protocolTpl) && /\| qa-tester \| No \| Yes \| Yes/.test(protocolTpl) && /moves a task up one size/.test(protocolTpl), 'protocol §1: M has a spec and qa-tester; a risk surface moves a task up a size');
+check(/The senior ladder/.test(protocolTpl) && /The floor/.test(protocolTpl) && /Evidence or it didn't happen/.test(protocolTpl) && /No silent guesses/.test(protocolTpl) && !/Red flags/.test(protocolTpl), 'protocol §2: senior ladder, floor, evidence, no guesses; no red-flags list');
+check(!/What counts as a bug/.test(protocolTpl) && !/\| 🔴 \*\*Blocker\*\*/.test(protocolTpl) && /\.agents\/rules\/review-standard\.md/.test(protocolTpl), 'protocol: the grading rubric is not in the always-loaded file, only a pointer to it');
+for (const light of ['🔴 **Blocker**', '🟠 **Should fix**', '🟡 **Nit**', '🔵 **FYI**', '🟣 **Minor**']) check(reviewTpl.includes(light), `review standard defines ${light}`);
+check(/What counts as a bug/.test(reviewTpl) && /Expected behaviour has a source/.test(reviewTpl) && /Who does it reach\?/.test(reviewTpl) && /Seen or unseen\?/.test(reviewTpl) && /Can it actually happen\?/.test(reviewTpl) && /Triaged out/.test(reviewTpl), 'review standard: one bug test for every light, and Triaged out');
+check(/\*\*Reproduced:\*\*/.test(reviewTpl) && /\*\*Traced:\*\*/.test(reviewTpl) && /\*\*Suspected:\*\*/.test(reviewTpl) && /Confidence is not a grade/.test(reviewTpl), 'review standard: evidence levels replace confidence');
+check(/\*\*FAIL:\*\* at least one 🔴 or 🟠/.test(reviewTpl) && /\*\*PASS:\*\* only 🟡 🔵 🟣/.test(reviewTpl) && !/WARN/.test(reviewTpl + protocolTpl) && /There is no third verdict/.test(protocolTpl), 'FAIL on 🔴 or 🟠, PASS otherwise, no third verdict');
+check(/\| 🔴 \*\*Blocker\*\* \| Critical\./.test(reviewTpl) && /\| 🟠 \*\*Should fix\*\* \| High or medium impact\./.test(reviewTpl) && /\| 🟣 \*\*Minor\*\* \| Low impact\./.test(reviewTpl), 'review standard: each bug light names its impact band');
+check(/\| 🔴 \*\*Blocker\*\* \|[^\n]*\| FAIL \|/.test(reviewTpl) && /\| 🟠 \*\*Should fix\*\* \|[^\n]*\| FAIL \|/.test(reviewTpl), 'review standard: the lights table agrees with the verdicts');
+check(/Torn between two lights → the lower one/.test(reviewTpl) && /never defaults to 🔴/.test(reviewTpl) && /Zero findings is a valid report/.test(reviewTpl) && /The fix fits the bug/.test(reviewTpl), 'review standard: grading rules lean away from inflation');
+check(/Introduced by this change/.test(reviewTpl) && /## Late finds/.test(reviewTpl) && /A late 🔴 still blocks/.test(reviewTpl), 'review standard: 🔴/🟠 are introduced by the change; late finds only block at 🔴');
+check(/Tests and docs/.test(reviewTpl) && /A failing gate[^\n]*is 🔴/.test(reviewTpl) && /test\s+that cannot fail[^.]*is 🟠/.test(reviewTpl) && /off a risk surface with no test is 🟡/.test(reviewTpl) && /a 🔴 fix ships with a test that fails without it/.test(reviewTpl), 'review standard: where tests sit on the scale');
+check(/Acceptance comes first/.test(reviewTpl) && /\*\*Round 2 fails\*\*/.test(protocolTpl) && /\*\*Round 4 fails\*\* → stop/.test(protocolTpl) && /Never start a fifth round/.test(protocolTpl) && /\*\*Rebuttals\.\*\*/.test(protocolTpl) && /## Rebuttals/.test(reviewTpl), 'acceptance check, four-round limit, rebuttals');
+check(/You run the full\s+gates once the batch has landed/.test(protocolTpl) && /step \*\*up\*\* to the strongest\s+model you have/.test(protocolTpl), 'protocol: main agent gates a parallel batch; judges step up');
+check(/\{\{#has_browser_tester\}\}\n\*\*Browser test\.\*\*[\s\S]*?\{\{\/has_browser_tester\}\}/.test(protocolTpl) && /Polish pass \(once, not a QA round\)/.test(protocolTpl), 'protocol §5: browser test and the one polish pass, only with a browser-tester');
+check(/\{\{#project\.has_ui\}\}\n\n## Polish \(UI changes\)/.test(reviewTpl) && /A visible break from the design system is 🟠/.test(reviewTpl) && /A new element or component is not a break/.test(reviewTpl) && /joins the system/.test(reviewTpl) && /The Polish list never moves the verdict/.test(reviewTpl), 'review standard: a design-system break fails, a fitting new component joins the system, other polish never moves the verdict');
 {
   const bt = tpl('browser-tester.md');
   check(/^cc_model: sonnet$/m.test(bt) && /^kind: reporter$/m.test(bt) && /Use it, don't read it/.test(bt) && /screenshot/i.test(bt) && /\{\{project\.roles\}\}/.test(bt) && /^Browser PASS → main agent/m.test(bt) && /^Browser FAIL → main agent/m.test(bt), 'browser-tester: small visual model, reporter, walks roles with screenshots, PASS/FAIL');
+  check(/\*\*Design check\.\*\*/.test(bt) && /\{\{design\.system_ref\}\}/.test(bt) && /\{\{design\.feel_reference\}\}/.test(bt) && /\*\*Polish\*\*: \| # \| Screen \|/.test(bt) && /On a polish recheck/.test(bt) && /review-standard\.md/.test(bt), 'browser-tester: checks each screen against the design system and the feel of the app, reports a Polish list');
 }
-check(/\*\*Acceptance\*\* — \| Criterion \| Met\? \|/.test(tpl('qa-tester.md')), 'qa-tester: reports each acceptance criterion');
-check(!/no tests for new behaviour/.test(protocolTpl) && !/the more serious/.test(protocolTpl), 'protocol §5: no blanket 🔴 for missing tests, no tie-break upward');
-check(/names a\s+failure scenario/.test(protocolTpl) && /Unverified concerns/.test(protocolTpl) && /Usability-bar breach/.test(protocolTpl), 'protocol §5: failure scenarios, unverified concerns, Usability-bar breach is 🟠');
-check(/the test suite runs on every change/.test(protocolTpl), 'protocol §5: tests are a gate on every change');
-check(/Self-QA is the gate for an \*\*S\*\* task off every risk surface/.test(protocolTpl), 'protocol §5: small tasks off a risk surface rely on self-QA; qa-tester for M/L and risk surfaces');
-check(/step up to the stronger model/.test(protocolTpl) && /Judges never step down/.test(protocolTpl) && /\{\{#model_rows\}\}/.test(protocolTpl), 'protocol §3: builders step up per dispatch; judges stay on the strong model');
+check(/\*\*Acceptance\*\*[^\n]*\| Criterion \| Met\? \|/.test(tpl('qa-tester.md')), 'qa-tester: reports each acceptance criterion');
+check(!/no tests for new behaviour/.test(reviewTpl) && !/the more serious/.test(reviewTpl), 'review standard: no blanket 🔴 for missing tests, no tie-break upward');
+check(/names a failure scenario/.test(reviewTpl) && /Unverified concerns/.test(reviewTpl) && /A usability breach/.test(reviewTpl), 'review standard: failure scenarios, unverified concerns, a usability breach is 🟠 only through the bug test');
+check(/Tests run on\s+every change/.test(protocolTpl), 'protocol §5: tests are a gate on every change');
+check(/Step up to the stronger model/.test(protocolTpl) && /Judges\s+never step down/.test(protocolTpl) && /\{\{#model_rows\}\}/.test(protocolTpl), 'protocol §3: builders step up per dispatch; judges stay on the strong model');
 check(/Local secrets are not gated/.test(protocolTpl) && /\{\{protocol\.shared_root_files\}\}/.test(protocolTpl), 'protocol §6: local secrets readable; shared root files owned by the main agent');
 check(/\{\{#security_review\}\}/.test(protocolTpl) && /\{\{#security_review\}\}/.test(tpl('qa-tester.md')), 'security review has a slot in protocol §5 and the qa-tester checklist');
+check(/\{\{#has_code_reviewer\}\}\n\*\*Code review\.\*\* At the end of an L task/.test(protocolTpl) && /\{\{\^has_code_reviewer\}\}/.test(protocolTpl), 'protocol §5: code review ends an L task; without a code-reviewer, qa-tester reviews on request');
 check(!/→ project-manager|PM_STYLE|permission tier/i.test(protocolTpl), 'protocol: no project-manager persona, no permission tiers');
 
 const qa = tpl('qa-tester.md');
-check(/protocol §5/.test(qa) && !/\*\*(Critical|High|Medium|Low)\*\*:/.test(qa) && /Any 🔴 or 🟠 ⇒ FAIL/.test(qa), 'qa-tester: grades on protocol §5, no second scale, fails on 🔴 or 🟠');
+check(/review-standard\.md/.test(qa) && !/protocol §5/.test(qa) && !/\*\*(Critical|High|Medium|Low)\*\*:/.test(qa) && /Any 🔴 or 🟠 ⇒ FAIL/.test(qa), 'qa-tester: grades on the review standard, no second scale, fails on 🔴 or 🟠');
 check(/^QA PASS → main agent/m.test(qa) && /^QA FAIL → main agent/m.test(qa) && !/WARN/.test(qa), 'qa-tester: two handoff lines');
 check(/bug test/.test(qa) && /reproduced/.test(qa) && /traced/.test(qa) && /late find/.test(qa) && /Smallest fix/.test(qa), 'qa-tester: bug test, evidence, late finds, smallest fix');
 check(!/none = 🔴/.test(qa) && !/🟣 gate/.test(qa), 'qa-tester: missing tests are not a blanket 🔴; no separate 🟣 gate');
 check(/\{\{#project\.has_ui\}\}[\s\S]*Design bar[\s\S]*Usability bar[\s\S]*\{\{\/project\.has_ui\}\}/.test(qa), 'qa-tester: Design/Usability checks only when the project has a UI');
 check(/Prove the tests can fail/.test(qa) && /Triaged out/.test(qa) && /Unverified concerns/.test(qa), 'qa-tester: mutation proof, triaged out, unverified concerns');
 const reviewer = tpl('code-reviewer.md');
-check(/Use ONLY when the user asks for a code review/.test(reviewer), 'code-reviewer: runs only on the user\'s request');
+check(/Use when the user asks for a code review, and once at the end of an L task/.test(reviewer), 'code-reviewer: runs on request and at the end of an L task');
 check(/Mutation check/.test(reviewer) && /shasum/.test(reviewer), 'code-reviewer: mutation check with a restore proof');
 check(/`FAIL` \(any 🔴 or 🟠\)/.test(reviewer) && /`PASS` \(only 🟡 🔵 🟣/.test(reviewer) && !/FIX FIRST|BLOCKED|CLEAR|WARN/.test(reviewer), 'code-reviewer: same two verdicts as QA');
-check(/bug test/.test(reviewer) && /Reproduce each 🔴/.test(reviewer) && /late find/.test(reviewer) && /Smallest fix/.test(reviewer) && /the lower\s+one/.test(reviewer), 'code-reviewer: bug test, proof for 🔴, late finds, smallest fix, tie-break down');
+check(/bug\s+test/.test(reviewer) && /Reproduce each 🔴/.test(reviewer) && /late find/.test(reviewer) && /Smallest fix/.test(reviewer) && /the lower\s+one/.test(reviewer), 'code-reviewer: bug test, proof for 🔴, late finds, smallest fix, tie-break down');
 check(!/no tests for\s+new behaviour/i.test(reviewer) && !/the more serious/.test(reviewer) && !/anything\s+below the standard/.test(reviewer), 'code-reviewer: 🟠 is not a standards bucket');
 check(/Security review: PASS \| FAIL/.test(tpl('security-review-command.md')), 'security review uses the same verdicts');
-check(/Fix prompt — required/.test(reviewer) && /known-issues\.md/.test(reviewer) && /protocol §5/.test(reviewer), 'code-reviewer: fix prompts, logs minors, grades on protocol §5');
-check(/\*\*Who:\*\*/.test(tpl('docs-known-issues.md')) && /\*\*Happens:\*\*/.test(tpl('docs-known-issues.md')) && /bug test \(protocol §5/.test(tpl('docs-known-issues.md')), 'known-issues seed records who / seen / happens / effect and names the bug test');
+check(/Fix prompt — required/.test(reviewer) && /known-issues\.md/.test(reviewer) && /review-standard\.md/.test(reviewer), 'code-reviewer: fix prompts, logs minors, grades on the review standard');
+check(/\*\*Who:\*\*/.test(tpl('docs-known-issues.md')) && /\*\*Happens:\*\*/.test(tpl('docs-known-issues.md')) && /bug test/.test(tpl('docs-known-issues.md')) && /review-standard\.md/.test(tpl('docs-known-issues.md')), 'known-issues seed records who / seen / happens / effect and names the bug test');
 check(/## How we work/.test(tpl('agents-md.md')) && /The main agent leads/.test(tpl('agents-md.md')) && /Senior ladder/.test(tpl('agents-md.md')) && /user-gated/i.test(tpl('agents-md.md')), 'AGENTS.md template: How we work (main agent, user-gated, senior ladder)');
 
 const standard = ref('engineering-standard.md');
@@ -193,7 +198,7 @@ const interview = ref('interview.md');
 check(/render-team\.cjs/.test(skillMd) && /team-schema\.md/.test(skillMd) && /team\.json/.test(skillMd), 'SKILL.md: team.json → render-team.cjs workflow');
 check(/Step 0/.test(skillMd) && /team\.json`\s+exists, this is a re-run/.test(skillMd), 'SKILL.md: survey step detects a re-run');
 check(/## 1\. Intake/.test(interview) && /## 2\. Summary table/.test(interview) && /## 3\. The gates/.test(interview), 'interview: one-message intake, summary table, gates');
-for (const gate of ['Harness', 'Builder split', 'Report style', 'Security review', 'Design skill']) check(new RegExp(`\\*\\*${gate}\\*\\*`).test(interview), `interview gate: ${gate}`);
+for (const gate of ['Harness', 'Team size', 'Builder split', 'Report style', 'Security review', 'Design skill']) check(new RegExp(`\\*\\*${gate}\\*\\*`).test(interview), `interview gate: ${gate}`);
 check(/Claude Code only/.test(interview) && /OpenCode\s+only/.test(interview) && /Another/.test(interview), 'interview: harness offers CC / OC / both / other');
 check(/AskUserQuestion\)/.test(interview) && /numbered list in chat/.test(interview), 'interview: harness-neutral questioning with a Claude Code fallback named');
 check(/risk surfaces and the\s+never-do list/.test(interview), 'interview: risk surfaces and never-do list always confirmed explicitly');
@@ -249,16 +254,26 @@ function runRender(team, extraFiles = {}) {
     check(/^1\. \*\*One database session/m.test(backend) && /^8\. \*\*Unclear data shape/m.test(backend), 'rendered backend-developer: numbered rules stay sequential');
     check(/## Design bar/.test(ui) && /## Usability bar/.test(ui) && /create invoice → send/.test(ui) && /Load the `frontend-design` skill/.test(ui) && /Trust before payment/.test(ui), 'rendered ui-ux-developer: Design + Usability bars with core flows, design skill, payments rule');
     check(/^mode: subagent$/m.test(ocQa) && !/^model:/m.test(ocQa) && !/^name:/m.test(ocQa), 'rendered OpenCode file: subagent, no model pin (selected on dispatch), no name');
-    check(/select the model on the subagent call/.test(proto), 'rendered protocol §3: OpenCode selects the model on dispatch');
+    check(/select the model on the subagent call/.test(proto.replace(/\s+/g, ' ')), 'rendered protocol §3: OpenCode selects the model on dispatch');
     check(/⚠️ undecided — the UI developer proposes a direction/.test(agents) && /Refund window \| ⚠️ undecided/.test(agents) && /Load the `frontend-design` skill/.test(agents), 'rendered AGENTS.md: undecided markers and the design-skill line');
     check(r.file('documentation/pages/invoices-new.md') !== null && /agent: qa-tester/.test(r.file('.opencode/commands/security-review.md') || ''), 'rendered docs page from route and the OpenCode security-review command');
     check((JSON.parse(r.file('opencode.json')).instructions || []).includes('.agents/rules/claude-agent-protocol.md') && /@\.agents\/rules\/claude-agent-protocol\.md/.test(r.file('CLAUDE.md') || ''), 'rendered: the protocol is loaded for every agent in both harnesses');
-    check(/^model: sonnet$/m.test(r.file('.claude/agents/browser-tester.md') || '') && r.file('.opencode/agents/browser-tester.md') !== null && /Browser test — the second QA step/.test(r.file('.agents/rules/claude-agent-protocol.md') || '') && /\| browser-tester \| sonnet \|/.test(r.file('.agents/rules/claude-agent-protocol.md') || ''), 'rendered: browser-tester on sonnet, named in protocol §3 and §5');
+    check(/^model: sonnet$/m.test(r.file('.claude/agents/browser-tester.md') || '') && r.file('.opencode/agents/browser-tester.md') !== null && /\*\*Browser test\.\*\*/.test(r.file('.agents/rules/claude-agent-protocol.md') || '') && /\| browser-tester \| sonnet \|/.test(r.file('.agents/rules/claude-agent-protocol.md') || ''), 'rendered: browser-tester on sonnet, named in protocol §3 and §5');
     check(JSON.parse(r.file('opencode.json')).permissions.length === 1 && JSON.parse(r.file('.claude/settings.json')).permissions.allow.includes('Bash'), 'rendered permissions: allow-all in both harnesses');
     check(r.file('.agents/verify-team.cjs') !== null && r.file('.agents/verify-team.js') === null, 'rendered: verifier copied into .agents/ as .cjs');
     check(/<!-- team:start[^>]*-->\n## How we work[\s\S]*## Agent team[\s\S]*<!-- team:end -->\n\n## Dev commands/.test(agents), 'rendered AGENTS.md: How we work and the team table sit inside the team block');
     const manifest = JSON.parse(r.file('.agents/.rendered.json') || '{}').files || [];
     check(manifest.includes('AGENTS.md') && manifest.includes('.claude/agents/qa-tester.md') && !manifest.includes('documentation/README.md') && !manifest.includes('.agents/verify-team.cjs'), 'rendered: .agents/.rendered.json lists the regenerated files, not the seeded docs');
+    const review = r.file('.agents/rules/review-standard.md') || '';
+    check(/What counts as a bug/.test(review) && /## Polish \(UI changes\)/.test(review) && manifest.includes('.agents/rules/review-standard.md') && !/What counts as a bug/.test(proto), 'rendered: the review standard is its own file, outside the always-loaded protocol');
+    check(/\| Spec \| None\.[^\n]*\| A short spec from architect:[^\n]*\| Requirements from product-specialist, then a full spec from architect/.test(proto) && /\| code-reviewer \| On request \| On request \| Yes, once, before Done \|/.test(proto) && /\| browser-tester \| No\./.test(proto), 'rendered protocol §1: the size table names this roster\'s spec owner, browser-tester and code-reviewer');
+    check(/There is no design system yet/.test(ui) && /Generic is a defect/.test(ui) && !/This project has a design system/.test(ui) && /Motion is welcome when it helps the user/.test(ui), 'rendered ui-ux-developer: no design system on record renders the direction-first Design bar');
+    check(/^Standard: /m.test(agents) && /\*\*Size first\.\*\*/.test(agents), 'rendered AGENTS.md: names the profile and the size rule');
+    // Word budgets: what every session loads, and what each agent reads before it starts.
+    const wc = (t) => (t || '').split(/\s+/).filter(Boolean).length;
+    const budgets = [['.agents/rules/claude-agent-protocol.md', 2600], ['.agents/rules/review-standard.md', 1600], ['.claude/agents/ui-ux-developer.md', 1900], ['.claude/agents/backend-developer.md', 1050], ['.claude/agents/qa-tester.md', 1300], ['.claude/agents/code-reviewer.md', 1100], ['.claude/agents/browser-tester.md', 1150], ['.claude/agents/architect.md', 900], ['.claude/agents/product-specialist.md', 800]];
+    for (const [rel, max] of budgets) check(wc(r.file(rel)) <= max, `rendered ${rel} is within its word budget (${wc(r.file(rel))}/${max})`);
+    check(!/word\(s\)|is \d+ words \(budget/.test(r.out), 'the verifier raises no word-budget warning on the fixture');
   }
 }
 {
@@ -269,6 +284,33 @@ function runRender(team, extraFiles = {}) {
   {
     const noBt = runRender({ ...fixture, roster: fixture.roster.filter((n) => n !== 'browser-tester') });
     check(noBt.code === 0 && noBt.file('.claude/agents/browser-tester.md') === null && !/browser-tester|Browser PASS/.test(noBt.file('.agents/rules/claude-agent-protocol.md') || 'browser-tester'), 'render-team: without browser-tester the protocol does not mention it');
+  }
+  {
+    // A design system on record: the short follow-the-system Design bar, and the tester checks against it.
+    const sys = runRender({ ...fixture, design: { ...fixture.design, system: 'shadcn/ui themed in `web/src/styles/tokens.css`', components: '`web/src/components/ui/`', reference_screens: '`/invoices` and `/settings`' } });
+    const ui = sys.file('.claude/agents/ui-ux-developer.md') || '';
+    const bt = sys.file('.claude/agents/browser-tester.md') || '';
+    const plain = runRender(fixture).file('.claude/agents/ui-ux-developer.md') || '';
+    check(sys.code === 0 && /This project has a design system: shadcn\/ui/.test(ui) && /Adding to the system is fine/.test(ui) && /web\/src\/components\/ui/.test(ui) && !/Generic is a defect/.test(ui) && !/There is no design system yet/.test(ui), 'render-team: a design system renders the short follow-the-system Design bar');
+    check(ui.split(/\s+/).length < plain.split(/\s+/).length - 100, 'render-team: the UI developer file is shorter with a design system than without');
+    check(/beside the design system \(shadcn\/ui[^)]*\) and\s+`\/invoices` and `\/settings`/.test(bt) && /Design system:\*\* shadcn\/ui/.test(sys.file('AGENTS.md') || ''), 'render-team: browser-tester and AGENTS.md name the design system and the reference screens');
+  }
+  {
+    // Lite: one developer, qa-tester, browser-tester. The main agent writes the spec.
+    const { 'backend-developer': _b, 'ui-ux-developer': u, architect: _a, 'product-specialist': _p, 'code-reviewer': _c, ...restRoles } = fixture.roles;
+    const lite = { ...fixture, profile: 'lite', roster: ['fullstack-developer', 'qa-tester', 'browser-tester'], roles: { ...restRoles, 'fullstack-developer': { ...u, focus: 'all application code', owned_paths: '`web/` and `api/`', forbidden_paths: 'none' } } };
+    const r = runRender(lite);
+    const proto = r.file('.agents/rules/claude-agent-protocol.md') || '';
+    check(r.code === 0 && /verify-team: all checks passed/.test(r.out) && r.file('.claude/agents/architect.md') === null && r.file('.claude/agents/fullstack-developer.md') !== null, `render-team: profile lite renders one developer, qa-tester and browser-tester${r.code ? `\n${r.out.slice(-600)}` : ''}`);
+    check(/A short spec from the main agent/.test(proto) && !/code-reviewer|product-specialist|architect/.test(proto) && /Dispatch `qa-tester` with the diff range/.test(proto) && /^Lite: /m.test(r.file('AGENTS.md') || ''), 'render-team: lite protocol has the main agent write specs and names no role that is not on the team');
+    const liteFiles = ['.claude/agents/fullstack-developer.md', '.claude/agents/qa-tester.md', '.claude/agents/browser-tester.md', '.agents/rules/review-standard.md'].map((f) => r.file(f) || '').join('\n');
+    check(!/code-reviewer|product-specialist/.test(liteFiles), 'render-team: lite agent files name no role that is not on the team');
+    const bad = runRender({ ...lite, roster: [...lite.roster, 'architect'], roles: { ...lite.roles, architect: fixture.roles.architect } });
+    check(bad.code === 1 && /profile "lite" has no architect/.test(bad.out), 'render-team refuses an architect in a lite roster');
+    const noQa = runRender({ ...fixture, roster: fixture.roster.filter((n) => n !== 'qa-tester') });
+    check(noQa.code === 1 && /every roster has qa-tester/.test(noQa.out), 'render-team refuses a roster without qa-tester');
+    const full = runRender({ ...fixture, profile: 'full', security_review: false });
+    check(full.code === 1 && /profile "full" runs the security review/.test(full.out), 'render-team: profile full needs the security review');
   }
   const pm = runRender({ ...fixture, roster: [...fixture.roster, 'project-manager'] });
   check(pm.code === 1 && /no project-manager/.test(pm.out), 'render-team refuses a project-manager role');
@@ -367,7 +409,8 @@ const ROLES = ['backend-developer', 'ui-ux-developer', 'qa-tester', 'code-review
 const goodTree = {
   'AGENTS.md': `# T — Agent Guide\n\n## How we work\nThe main agent leads. Open permissions, user-gated actions.\n\n## Agent team\n| Agent | Focus (owns) | Hands off to |\n|---|---|---|\n| **Main agent** (the session itself — no file) | plans | all |\n${ROLES.map((r) => `| ${r} | x | main agent |`).join('\n')}\n\n## Dev commands\n- \`npm run lint\`\n`,
   'CLAUDE.md': '@AGENTS.md\n@.agents/rules/claude-agent-protocol.md\n',
-  '.agents/rules/claude-agent-protocol.md': '# Protocol\n\nThe senior ladder. See documentation/ and run `npm run lint`. Handoff `{ROLE} Complete → …`.\n\n## 6. Autonomy & user-gated actions\nx\n',
+  '.agents/rules/claude-agent-protocol.md': '# Protocol\n\nThe senior ladder. See documentation/ and run `npm run lint`. Handoff `{ROLE} Complete → …`.\n\n### Task size decides the steps\n| | **S** | **M** | **L** |\n|---|---|---|---|\n\n## 6. Autonomy & user-gated actions\nx\n',
+  '.agents/rules/review-standard.md': '# Review Standard\n\nWhat counts as a bug.\n',
   '.claude/settings.json': JSON.stringify({ permissions: { allow: CC_ALLOW } }, null, 2),
   'opencode.json': JSON.stringify({ permissions: [rule('*', '*', 'allow')] }, null, 2),
   'documentation/README.md': '# Docs\n',
@@ -391,6 +434,7 @@ function withTree(files, fn) {
 const failLines = (r) => r.out.split('\n').filter((l) => l.startsWith('FAIL'));
 
 withTree(goodTree, (r) => check(r.code === 0, `verify-team passes on a consistent generated tree${r.code ? `\n${failLines(r).join('\n')}` : ''}`));
+withTree({ ...goodTree, '.claude/agents/qa-tester.md': ccAgent('qa-tester') + 'word '.repeat(2100) }, (r) => check(r.code === 0 && /warn - \.claude\/agents\/qa-tester\.md is \d+ words \(budget 2000\)/.test(r.out), 'verify-team warns, without failing, when an agent file passes its word budget'));
 withTree({ ...goodTree, 'AGENTS.md': goodTree['AGENTS.md'] + '\n## Business rules\n| Role | Sees |\n|---|---|\n| translator | own invoices |\n' },
   (r) => check(r.code === 0, `verify-team reads roster rows from the Agent team section only${r.code ? `\n${failLines(r).join('\n')}` : ''}`));
 
@@ -413,6 +457,8 @@ const cases = [
   ['agent missing the user-gated rule', { '.claude/agents/qa-tester.md': ccAgent('qa-tester').replace(/User-gated[^\n]*/, '') }, /states the user-gated rule/],
   ['AGENTS.md missing How we work', { 'AGENTS.md': agentsNoGuard }, /How we work/],
   ['protocol missing §6', { '.agents/rules/claude-agent-protocol.md': '# Protocol\n\nThe senior ladder. documentation/ `npm run lint` `{ROLE} Complete`.\n' }, /§6 Autonomy/],
+  ['protocol missing the size table', { '.agents/rules/claude-agent-protocol.md': '# Protocol\n\nThe senior ladder. documentation/ `npm run lint` `{ROLE} Complete`.\n\n## 6. Autonomy & user-gated actions\nx\n' }, /S \/ M \/ L size table/],
+  ['missing review standard', { '.agents/rules/review-standard.md': null }, /review-standard\.md exists/],
   ['missing known-issues.md', { 'documentation/known-issues.md': null }, /known-issues\.md exists/],
   ['template prose above the AGENTS.md heading', { 'AGENTS.md': '`AGENTS.md` template below.\n\n' + goodTree['AGENTS.md'] }, /starts with its heading/],
   ['make gate missing from the Makefile', { 'AGENTS.md': goodTree['AGENTS.md'] + '- `make lint`\n', Makefile: 'test:\n\ttrue\n' }, /exists in the Makefile/],

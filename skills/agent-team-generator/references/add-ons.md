@@ -22,5 +22,5 @@ same tools, never guessing at a source. Record what was installed, and where, in
 hand-over. This table is meant to grow.
 
 **Security review** is generated, not installed: `security_review: true` in `team.json` fills
-protocol §5 and the qa-tester checklist, and with OpenCode renders
+protocol §5 (QA) and the qa-tester checklist, and with OpenCode renders
 `.opencode/commands/security-review.md` (runs under qa-tester, report-only).

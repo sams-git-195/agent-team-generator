@@ -13,9 +13,11 @@
 {{#has_cc}}(Claude Code loads it through `CLAUDE.md`; every other harness reads it explicitly.) {{/has_cc}}The short version, which holds even if you read nothing else:
 
 - **The main agent leads.** No project-manager agent: the session talking to the user plans,
-  dispatches the specialists below, tracks their evidence and reports back. Prefer
-  dispatching; a small, quick, single-discipline change with no risk surface may be done
-  directly — after reading that specialist's file and following its rules and self-check.
+  dispatches the specialists below, tracks their evidence and reports back. It dispatches
+  every task, small ones included, and does one itself only when the user says so.
+- **Size first.** Every task is S, M or L, and the size sets the steps (protocol §1): S is
+  build and self-QA; M adds a short spec, qa-tester{{#has_browser_tester}} and browser-tester{{/has_browser_tester}}; L adds
+  {{#has_product_specialist}}requirements, {{/has_product_specialist}}a full spec{{#has_code_reviewer}} and a code review{{/has_code_reviewer}}. A risk surface moves a task up a size.
 - **Open permissions, user-gated actions.** Agents edit any file, run any command the task
   needs, and commit freely. They `git push`, open or merge PRs, deploy
   ({{gated.deploy_commands}}), migrate a shared database or delete anything **only when the
@@ -33,6 +35,8 @@
 - **Reports to the user:** {{report_style}} depth, protocol §7 shape (outcome first, no preamble).
 
 ## Agent team
+{{profile_note}}
+
 | Agent | Focus (owns) | Hands off to |
 |---|---|---|
 | **Main agent** (the session itself — no file) | Plans, dispatch, tracking, small direct changes; `AGENTS.md`, agent files, roadmaps; **shared root files** — {{protocol.shared_root_files}} — edited itself or assigned to one builder at a time | all agents |
@@ -79,13 +83,18 @@ before any task; dispatch mechanics for {{other_harness.name}}: ⚠️ verify.
 {{#project.has_ui}}
 ## UI
 - **Design direction:** {{design.direction_or_marker}}
+{{#design.system}}
+- **Design system:** {{design.system}}. Follow it. A new component built from its tokens, to
+  match its existing ones, is added to the system in the same piece of work.
+{{/design.system}}
+- **The feel of the app:** new screens are compared with {{design.feel_reference}}.
 - Tokens: {{design.token_source}} · Colors: {{design.palette}} · Type: {{design.fonts}}
 - {{design.conventions}}; verify at {{stack.breakpoints}}
 {{#design.skills}}
 - Load the `{{.}}` skill before any UI work.
 {{/design.skills}}
-- Generic-looking or hard-to-use UI is a defect here: the Design bar and Usability bar in the
-  UI developer's agent file apply to every screen, whoever builds it.
+- The Design bar and Usability bar in the UI developer's agent file apply to every screen,
+  whoever builds it. Motion is welcome where it helps the user and must be smooth.
 {{/project.has_ui}}
 
 {{#agents_md.data_section_name}}

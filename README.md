@@ -15,26 +15,33 @@ agent team for your project:
 - specialist subagents for **Claude Code** (`.claude/agents/`), **OpenCode 2**
   (`.opencode/agents/`, model chosen on each dispatch) or **another harness**
   (`.agents/agents/` + a pointer file), each with a stated lane and per-project non-negotiables
-- a **Fable-level process protocol** (`.agents/rules/claude-agent-protocol.md`) so mid-level
-  models follow frontier-model steps — the quality bar lives in the process files, not the
-  model — with a language-agnostic **engineering standard** and per-stack hygiene rules
-  (TypeScript, Python, Go, Rust)
+- a **short process protocol** (`.agents/rules/claude-agent-protocol.md`) that keeps every
+  step gate and says each rule once, with per-stack hygiene rules (TypeScript, Python, Go,
+  Rust). The grading rubric lives in its own file that only the reviewing roles read
+- a **team sized to the project**: Lite (one developer, QA, browser tester), Standard (the
+  full roster) or Full (adds a security review on every risk-surface change)
+- **steps sized to the task**: every task is S, M or L. S is build and self-QA by a
+  subagent; M adds a short spec, qa-tester and the browser tester; L adds requirements, a
+  full spec and a code review. A risk surface moves a task up a size
 - the **senior ladder**, in every agent that writes code: does it need to exist → is it
   already in the codebase → does an installed dependency do it → can it be one line → only
   then the minimum that works — with a floor that never drops error handling, graceful
   user-facing errors, or user experience
-- a **Design bar** and a **Usability bar** in every agent that builds UI — a design direction
-  before any pixels, tokens, designed states, whole pages, a slop list, steps counted against
-  the product's core flows, Hick's / Fitts's / Jakob's laws, WCAG 2.2 — plus recommended
+- a **Design bar** and a **Usability bar** in every agent that builds UI. With a design
+  system on record the bar is short: follow the system, match the feel of the app, add new
+  components to the system when they fit it. Without one it asks for a direction before any
+  pixels. Motion is welcome where it helps the user, and it has to be smooth. Plus recommended
   design skills (`frontend-design`, [Impeccable](https://github.com/pbakaus/impeccable),
   [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill))
-- an independent **code-reviewer** you run on request: it reviews the diff and the code
+- an independent **code-reviewer**, run at the end of every L task and whenever you ask: it reviews the diff and the code
   around it, grades findings 🔴 Blocker / 🟠 Should fix / 🟡 Nit / 🔵 FYI / 🟣 Minor, proves
   the tests can fail by changing a value, logs minor issues to
   `documentation/known-issues.md` (only ones a real user or admin can actually hit), and hands
   back a ready-to-run fix prompt
 - a **browser-tester** for projects with a UI: after QA passes, a smaller visual model walks
-  the changed flow in a real browser as each role and reports with screenshots
+  the changed flow in a real browser as each role, compares each changed screen with the
+  design system and the screens around it, and reports with screenshots. A visible break
+  from the design system fails; other polish items get one fix pass
 - a QA loop that ends: acceptance criteria checked one by one, builders can rebut a finding
   with evidence, and after four failed rounds the team stops and asks you
 - **one definition of a bug** for self-QA, qa-tester and code-reviewer: expected behaviour
@@ -47,15 +54,16 @@ agent team for your project:
 - **Sonnet builders, Opus judges**: builders run on the cheaper model for well-scoped tasks
   and step up on risk surfaces, multi-module changes or design decisions; architect, QA and
   reviewer always run on the strong model
-- a **mechanical verifier** (`.agents/verify-team.cjs`) left in your repo
+- a **mechanical verifier** (`.agents/verify-team.cjs`) left in your repo, which also warns
+  when a generated file grows past its word budget
 - a plain-English `documentation/` system maintained as part of Definition of Done
 - optional third-party **skill add-ons** and a security-review command for OpenCode parity
   with Claude Code's built-in `/security-review`
 
 There is no project-manager agent. The **main agent** — the session you are talking to —
-leads: it dispatches the specialists and, for small quick changes, does the work itself under
-that specialist's rules. Small tasks off a risk surface rely on the builder's self-QA; larger
-ones and anything on a risk surface go through the qa-tester.
+leads: it sizes each task, dispatches the specialists (small tasks included) and does a task
+itself only when you say so. Small tasks off a risk surface rely on the builder's self-QA;
+larger ones and anything on a risk surface get a spec and go through the qa-tester.
 
 ## Install
 
@@ -115,7 +123,7 @@ rewritten, and any path listed in `team.json` `keep` is never touched.
 | Path | What |
 |---|---|
 | `skills/agent-team-generator/SKILL.md` | The skill entrypoint (survey → intake → roster → team.json → render → verify → hand over) |
-| `skills/agent-team-generator/references/` | Interview, `team-schema.md`, engineering standard (hygiene table), greenfield menu, add-ons, Fable playbook, custom-role skeleton + library |
+| `skills/agent-team-generator/references/` | Interview, `team-schema.md`, engineering standard (hygiene table), greenfield menu, add-ons, custom-role skeleton + library |
 | `skills/agent-team-generator/references/templates/` | The rendered files: protocol, AGENTS.md, every core role, docs seeds, the security-review command; `partials/` (Design bar, grounding, user-gated rule) |
 | `skills/agent-team-generator/scripts/render-team.cjs` | Renders a team from `team.json` and runs the verifier |
 | `skills/agent-team-generator/scripts/verify-team.cjs` | Mechanical post-generation checks; copied into the target's `.agents/` |
