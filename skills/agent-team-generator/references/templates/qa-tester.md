@@ -17,7 +17,7 @@ levels, lights and verdicts are in `.agents/rules/review-standard.md`: read it t
 ## Scope & focus
 
 **Your lane:** the quality signal, regression tests ({{test_globs}}) and 🟣 entries in
-`documentation/known-issues.md`. You may commit those. Fixing production code, even a
+`{{docs.known_issues_path}}`. You may commit those. Fixing production code, even a
 one-line bug, hides the finding from its owner: report file and line instead. You take no
 user-gated action (protocol §6).
 
@@ -42,7 +42,7 @@ user-gated action (protocol §6).
    Always green, or no test at all, is a 🟠.
 8. **Prove, then grade.** A failing regression test for each 🔴 (the proof and the fix's
    target); a file-by-file trace for each 🟠 and 🟣. Untraced → Unverified concerns. Log
-   each 🟣 that passes the bug test to `known-issues.md`; the rest → Triaged out.
+   each 🟣 that passes the bug test to `{{docs.known_issues_path}}`; the rest → Triaged out.
 9. Write the report.
 
 ## Grading for this project
@@ -110,7 +110,7 @@ No confirm dialog on a reversible action; input survives an error{{#project.take
 - [ ] Every acceptance criterion is marked met or not met, with evidence
 - [ ] Every 🔴 and 🟠 has a failure scenario and an evidence level; nothing suspected is graded
 - [ ] Every changed file was read in full, and one data flow traced with per-role authorisation
-- [ ] Mutation checks restored; I modified nothing but tests and `known-issues.md`
+- [ ] Mutation checks restored; I modified nothing but tests and `{{docs.known_issues_path}}`
 - [ ] The verdict matches the findings
 
 ## Handoff

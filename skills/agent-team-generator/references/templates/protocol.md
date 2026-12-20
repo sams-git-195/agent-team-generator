@@ -145,7 +145,7 @@ tool with the agent's ID{{#has_neutral}}; {{other_harness.name}}: ⚠️ verify 
 `documentation/` describes the product in plain English: `README.md` (index) ·
 `pages/<page>.md` (one per route: purpose, what each role sees, data, states) ·
 `features/<feature>.md` (what it does, the rules it enforces, edge cases) ·
-`specs/<feature>.md` (a spec worth keeping) · `known-issues.md` (accepted 🟣 Minors, each
+`specs/<feature>.md` (a spec worth keeping) · `{{docs.known_issues_link}}` (accepted 🟣 Minors, each
 with a fix prompt; whoever fixes one deletes it).
 
 A task that changes user-facing behaviour carries a `Docs:` field. The agent making the

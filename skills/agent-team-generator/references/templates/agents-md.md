@@ -39,7 +39,7 @@
 
 | Agent | Focus (owns) | Hands off to |
 |---|---|---|
-| **Main agent** (the session itself — no file) | Plans, dispatch, tracking, small direct changes; `AGENTS.md`, agent files, roadmaps; **shared root files** — {{protocol.shared_root_files}} — edited itself or assigned to one builder at a time | all agents |
+| **Main agent** (the session itself — no file) | Sizes, plans and dispatches every task, S included, and builds one itself only when the user says so; tracks evidence; owns `AGENTS.md`, agent files, roadmaps and the **shared root files** ({{protocol.shared_root_files}}), edited itself or assigned to one builder at a time | all agents |
 {{#roster_rows}}
 | {{name}} | {{focus}} | {{handoff}} |
 {{/roster_rows}}
@@ -104,5 +104,5 @@ before any task; dispatch mechanics for {{other_harness.name}}: ⚠️ verify.
 
 ## Documentation
 Plain-English living docs in `documentation/` (protocol §4): `README.md` index +
-`pages/<page>.md` + `features/<feature>.md` + `known-issues.md`. Updated by whoever makes the
+`pages/<page>.md` + `features/<feature>.md` + `{{docs.known_issues_link}}`. Updated by whoever makes the
 change, confirmed by the main agent before any feature is Done; qa-tester verifies.

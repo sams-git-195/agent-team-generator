@@ -15,6 +15,7 @@ never its facts. Markdown is fine everywhere; backtick real paths and commands.
 | `other_harness` | *opt* `{ name, pointer_file? }` — `other` only. Known names get a pointer file (Gemini CLI → `GEMINI.md`, Cursor → `.cursor/rules/agent-protocol.mdc`, Copilot → `.github/copilot-instructions.md`); or give `pointer_file` |
 | `keep` | *opt* array of paths the renderer never overwrites once they exist (`[".claude/agents/architect.md"]`). Kept files drop out of `.agents/.rendered.json`, so the verifier skips their placeholder check |
 | `main_branch` | *opt* default `main` (code-reviewer's default diff range) |
+| `docs.known_issues_path` | *opt* default `documentation/known-issues.md`. Where accepted 🟣 Minors are logged, relative to the project root. Every template, the docs index and the verifier use it; the file is seeded at this path when missing, and the default file is not seeded when this points elsewhere (`"documentation/KNOWN-ISSUES.md"`) |
 | `mcp_servers` | *opt* server names the project configures → `mcp__<name>` allow entries in `.claude/settings.json` |
 | `security_review` | `true` fills protocol §5 (QA), the qa-tester checklist and (OpenCode) `.opencode/commands/security-review.md` |
 | `report_style` | `Technical` · `Direct with technical summary` · `Plain English` (protocol §7 depth; AGENTS.md) |
@@ -59,7 +60,7 @@ never its facts. Markdown is fine everywhere; backtick real paths and commands.
 | `roles.<name>.focus` · `hands_off_to` | the roster-table cell (globs or responsibility); *opt* next role (template default) |
 | `roles.<name>.owned_paths` · `forbidden_paths` · `expensive_mistake` | builders: the lane globs; the neighbouring lane; a ❌/✅ code contrast in the stack's real syntax (array of lines, fenced) |
 | `roles.architect.project_skill_rule` · `project_skill_step` | *opt* "read `<skill file>` before any schema design" rule and workflow step |
-| `roles.<custom>.body_file` · `template` · `kind` · `work_type` · `description` · `color` | a custom role: path to its body (`agent-skeleton.md`; `{{tags}}` from this file are allowed in it), or `template` to reuse a core template under another name (`developer` → `ui-ux-developer`); `kind` builder/reporter; the §3 work-type cell; the frontmatter description; a hex colour |
+| `roles.<custom>.body_file` · `template` · `kind` · `work_type` · `description` · `color` | a custom role: path to its body (`agent-skeleton.md`; `{{tags}}` from this file are allowed in it), or `template` to reuse a core template under another name (`developer` → `ui-ux-developer`); `kind` builder/reporter; the §3 work-type cell; the frontmatter description; a hex colour. Any frontmatter value is written YAML-safe by the renderer (quoted when it has `: `, ` #` or a leading special character), so write descriptions as plain text |
 
 **Derived by the renderer** (never written): `gate_commands`, `personas_line`, `agent_dir`,
 `agent_dirs`, `permission_files`, `what_changed_depth`, `evidence_depth`, `risk.question`,
@@ -67,4 +68,4 @@ never its facts. Markdown is fine everywhere; backtick real paths and commands.
 `design.direction_or_marker`, `design.system_ref`, `design.components_ref`,
 `design.feel_reference`, `spec_owner`, `profile_note`, `has_architect`, `has_product_specialist`,
 `has_code_reviewer`, `roster_rows`, `persona_rows`, `model_rows`, `test_globs`,
-`today`, `has_browser_tester`, `has_cc`, `has_oc`, `has_neutral`, `has_both`, `is_ui`, `role`.
+`today`, `docs.known_issues_link` (the known-issues path relative to `documentation/`), `has_browser_tester`, `has_cc`, `has_oc`, `has_neutral`, `has_both`, `is_ui`, `role`.

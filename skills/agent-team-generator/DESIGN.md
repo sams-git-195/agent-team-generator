@@ -337,6 +337,34 @@ its rules three times (rule, workflow step, self-check box).
 6. **Word budgets.** The verifier warns when the protocol, the review standard or an agent
    file passes its budget; `npm test` fails if the fixture render does.
 
+## v2.0.1 (2026-12-20, found rolling 2.0.0 out to seven projects)
+
+1. **YAML-safe frontmatter.** The architect template's description has ": " in it, which is
+   invalid YAML unquoted, so the harness could refuse to load the agent. Depending on
+   `team.json`, backend-developer, ui-ux-developer and product-specialist were hit too. The
+   renderer now writes every frontmatter value through one function that quotes and escapes
+   it when it needs to (": ", " #", a leading special character, a value YAML would read as
+   true, null or a number). Values that were already safe are written as before, so a
+   re-render does not churn them. The security-review command's frontmatter gets the same
+   treatment.
+2. **The verifier checks frontmatter.** A small strict YAML check, no library: it fails on an
+   unquoted ": " or " #" in a value, a leading special character, an unclosed quote, a
+   duplicate key, an empty or non-text `description`, `name` or `model`, and lines it cannot
+   read. It covers every agent file, the security-review command and the Cursor pointer.
+3. **The main agent row** in the `AGENTS.md` team table said "small direct changes". It now
+   says what protocol §1 says: the main agent dispatches every task, S included, and builds
+   one itself only when the user says so. SKILL.md and role-library.md say the same.
+4. **`docs.known_issues_path`** (default `documentation/known-issues.md`). One project keeps
+   its log in `documentation/KNOWN-ISSUES.md` and had to keep six files by hand. Templates,
+   seeding, the docs index link and the verifier all follow the field; the default file is
+   not seeded when it points elsewhere. The render records it in `.agents/.rendered.json`.
+5. **JSON in prettier's shape.** `opencode.json`, `.claude/settings.json` and
+   `.agents/.rendered.json` keep an array of plain values on one line when it fits the print
+   width, as prettier does. The project's `printWidth` and `tabWidth` are read from its
+   prettier config.
+6. **Version stamp.** The renderer and verifier carry `VERSION`; `.agents/.rendered.json`
+   records `generator`, and the verifier prints its version first.
+
 ## Testing plan for the skill itself
 
 Two layers:
